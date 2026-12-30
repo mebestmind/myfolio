@@ -491,11 +491,24 @@ export const api = {
   },
 
   async getMacroSummary() {
-    const { indices } = await this.getMarketIndices(false);
+    const db = loadDb();
+    const [{ indices }, staticBrief] = await Promise.all([
+      this.getMarketIndices(false),
+      (async () => {
+        if (typeof window === "undefined") return null;
+        try {
+          const res = await fetch("/data/brief.json", { cache: "no-store" });
+          if (res.ok) return await res.json();
+        } catch {
+          // 오프라인 시 DB/기본값 폴백
+        }
+        return null;
+      })(),
+    ]);
     const map: Record<string, any> = {};
     indices.forEach((i: any) => (map[i.ticker] = i));
 
-    return {
+    const savedMacro = staticBrief || db.macro || {
       updated_at: "실시간 시세 + 거시지표 요약",
       fomc: {
         target_range: "4.25 - 4.50%",
@@ -509,6 +522,12 @@ export const api = {
         { name: "금리", subtitle: "미국채 10년 · 스프레드", status: "중립", sigma: -0.22, favorable: 2, unfavorable: 2 },
         { name: "이익", subtitle: "기업이익 · 성장 · 고용", status: "우호", sigma: 0.04, favorable: 3, unfavorable: 1 },
       ],
+    };
+
+    return {
+      updated_at: savedMacro.updated_at,
+      fomc: savedMacro.fomc,
+      axes: savedMacro.axes,
       key_indicators: [
         { group: "위험선호", name: "VIX 공포지수", value: `${(map["^VIX"]?.price || 15.8).toFixed(2)}`, change: `${(map["^VIX"]?.change_pct || 0) >= 0 ? "+" : ""}${(map["^VIX"]?.change_pct || 0).toFixed(2)}%`, alert: false },
         { group: "반도체", name: "필라델피아 반도체(SOX)", value: `${Math.round(map["^SOX"]?.price || 5120).toLocaleString()}`, change: `${(map["^SOX"]?.change_pct || 0) >= 0 ? "+" : ""}${(map["^SOX"]?.change_pct || 0).toFixed(2)}%`, alert: false },

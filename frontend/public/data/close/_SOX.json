@@ -1,0 +1,10 @@
+{
+  "ticker": "^SOX",
+  "price": 9512.41,
+  "prev_close": 9662.64,
+  "change_pct": -1.55,
+  "currency": "USD",
+  "live": true,
+  "source": "yahoo",
+  "updated_at": "2026-12-31T01:41:55.739184+09:00"
+}

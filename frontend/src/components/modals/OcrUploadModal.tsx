@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { X, Upload, CheckCircle2, AlertCircle } from "lucide-react";
+import { X, Upload, CheckCircle2, AlertCircle, FileText } from "lucide-react";
 import { api } from "@/lib/api";
+import { parsePensionPdf } from "@/lib/pension-pdf";
 
 interface OcrUploadModalProps {
   open: boolean;
@@ -20,7 +21,9 @@ export default function OcrUploadModal({
   const [accountId, setAccountId] = useState<number>(accounts[0]?.id || 1);
   const [replaceExisting, setReplaceExisting] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [progressText, setProgressText] = useState("");
   const [message, setMessage] = useState("");
+  const [warnings, setWarnings] = useState<string[]>([]);
   const [holdings, setHoldings] = useState<any[]>([]);
   const [applying, setApplying] = useState(false);
 
@@ -30,15 +33,39 @@ export default function OcrUploadModal({
     const file = e.target.files?.[0];
     if (!file) return;
     setLoading(true);
+    setProgressText("");
     setMessage("");
+    setWarnings([]);
+    setHoldings([]);
+
     try {
-      const res = await api.parseOcr(file);
-      setHoldings(res.holdings || []);
-      setMessage(res.message || "");
+      const isPdf =
+        file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
+
+      if (isPdf) {
+        const res = await parsePensionPdf(file, {
+          onProgress: (txt) => setProgressText(txt),
+          onAiFallback: async (imgFile) => api.parseOcr(imgFile),
+        });
+        setHoldings(res.holdings || []);
+        setWarnings(res.warnings || []);
+        const { totalPages, localParsedPages, aiFallbackPages } = res.stats;
+        setMessage(
+          res.holdings.length > 0
+            ? `PDF ${totalPages}페이지 분석 완료 (로컬 파싱 ${localParsedPages}p · AI OCR 폴백 ${aiFallbackPages}p)`
+            : `PDF ${totalPages}페이지에서 보유 종목을 찾지 못했습니다. (로컬 ${localParsedPages}p · AI 폴백 ${aiFallbackPages}p)`
+        );
+      } else {
+        setProgressText("AI가 잔고 화면을 분석 중...");
+        const res = await api.parseOcr(file);
+        setHoldings(res.holdings || []);
+        setMessage(res.message || "");
+      }
     } catch (err: any) {
-      setMessage(err.message || "이미지 분석에 실패했습니다.");
+      setMessage(err.message || "파일 분석에 실패했습니다.");
     } finally {
       setLoading(false);
+      setProgressText("");
     }
   };
 
@@ -52,6 +79,7 @@ export default function OcrUploadModal({
         holdings,
       });
       setHoldings([]);
+      setWarnings([]);
       setMessage("");
       onApplied();
       onClose();
@@ -64,7 +92,7 @@ export default function OcrUploadModal({
     <div className="fixed inset-0 z-50 bg-black/50 flex items-end justify-center">
       <div className="w-full max-w-[480px] bg-white rounded-t-3xl p-5 max-h-[88vh] overflow-y-auto">
         <div className="flex items-center justify-between mb-3">
-          <h2 className="text-base font-bold text-slate-900">증권사 앱 캡처 OCR 업데이트</h2>
+          <h2 className="text-base font-bold text-slate-900">잔고 캡처 · 연금 PDF 업데이트</h2>
           <button
             onClick={onClose}
             className="w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center"
@@ -74,7 +102,8 @@ export default function OcrUploadModal({
         </div>
 
         <p className="text-xs text-slate-500 mb-3">
-          미래에셋(M-STOCK) 또는 메리츠증권 잔고 화면 캡처를 올리면 종목·수량·평단가를 자동으로 읽어옵니다.
+          증권사 잔고 스크린샷(PNG/JPG) 또는 통합연금포털·증권사 잔고 PDF를 올리면 자동으로 읽어옵니다.
+          PDF는 브라우저에서 먼저 로컬 파싱하고, 스캔본 페이지만 AI OCR로 전환합니다.
         </p>
 
         <div className="mb-3">
@@ -93,14 +122,22 @@ export default function OcrUploadModal({
         </div>
 
         <label className="flex flex-col items-center justify-center border-2 border-dashed border-blue-200 bg-blue-50/50 rounded-2xl p-6 cursor-pointer hover:bg-blue-50 transition mb-3">
-          <Upload className="w-7 h-7 text-[#2557D6] mb-2" />
-          <span className="text-sm font-semibold text-[#16377E]">
-            {loading ? "AI가 잔고 화면을 분석 중..." : "잔고 스크린샷 선택 (PNG / JPG)"}
+          <div className="flex items-center gap-2 text-[#2557D6] mb-2">
+            <Upload className="w-6 h-6" />
+            <FileText className="w-6 h-6" />
+          </div>
+          <span className="text-sm font-semibold text-[#16377E] text-center">
+            {loading ? progressText || "파일 분석 중..." : "잔고 캡처 또는 연금 PDF 선택"}
           </span>
           <span className="text-[11px] text-slate-500 mt-1">
-            종목명·보유수량·매입단가가 보이게 캡처해 주세요
+            PNG · JPG · PDF (최대 10MB)
           </span>
-          <input type="file" accept="image/*" onChange={handleFileChange} className="hidden" />
+          <input
+            type="file"
+            accept="image/*,application/pdf,.pdf"
+            onChange={handleFileChange}
+            className="hidden"
+          />
         </label>
 
         {message && (
@@ -115,6 +152,14 @@ export default function OcrUploadModal({
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
             )}
             <span>{message}</span>
+          </div>
+        )}
+
+        {warnings.length > 0 && (
+          <div className="p-3 rounded-xl text-[11px] mb-3 bg-slate-50 border border-slate-200 text-slate-600 space-y-1">
+            {warnings.map((w, i) => (
+              <div key={i}>• {w}</div>
+            ))}
           </div>
         )}
 

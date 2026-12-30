@@ -1,4 +1,5 @@
-// 브라우저 localStorage 기반 영구 저장소 + 포트폴리오 계산 엔진 (Cloudflare Pages 서버리스용)
+// 브라우저 localStorage 기반 영구 저장소 + /api/user-store 클라우드 자동 동기화
+import { scheduleServerPush } from "./sync";
 
 const STORAGE_KEY = "myfolio_db_v1";
 
@@ -132,6 +133,21 @@ function createInitialDb() {
         tags: "미래에셋,메리츠,백업",
       },
     ],
+    macro: {
+      updated_at: "실시간 시세 + 거시지표 요약",
+      fomc: {
+        target_range: "4.25 - 4.50%",
+        effective_rate: "4.33%",
+        us2y: "4.28%",
+        us10y: "4.52%",
+        next_meeting: "다음 FOMC 일정",
+      },
+      axes: [
+        { name: "유동성", subtitle: "연준자산 · 금융여건", status: "우호", sigma: -0.05, favorable: 3, unfavorable: 2 },
+        { name: "금리", subtitle: "미국채 10년 · 스프레드", status: "중립", sigma: -0.22, favorable: 2, unfavorable: 2 },
+        { name: "이익", subtitle: "기업이익 · 성장 · 고용", status: "우호", sigma: 0.04, favorable: 3, unfavorable: 1 },
+      ],
+    },
   };
 }
 
@@ -150,9 +166,22 @@ export function loadDb() {
   }
 }
 
+export function saveDbLocalOnly(db: any) {
+  if (typeof window === "undefined") return;
+  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+}
+
 export function saveDb(db: any) {
   if (typeof window === "undefined") return;
   window.localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+  scheduleServerPush(db);
+}
+
+export function resetLocalDb() {
+  if (typeof window === "undefined") return createInitialDb();
+  const fresh = createInitialDb();
+  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(fresh));
+  return fresh;
 }
 
 export function exportDbJson(): string {
@@ -188,7 +217,28 @@ export async function fetchQuotesBatch(tickers: string[], forceRefresh = false):
         });
       }
     } catch {
-      // 오프라인 또는 정적 로컬 환경에서는 폴백 시세 사용
+      // 실시간 API 불가 시 정적 분할 종가 캐시(/data/close/<ticker>.json) 폴백
+    }
+
+    // 실시간 API에서 못 받아온 종목은 사전 빌드 정적 종가 캐시에서 병렬 로드
+    const missing = toFetch.filter((t) => !quoteCache[t]);
+    if (missing.length > 0) {
+      await Promise.all(
+        missing.map(async (t) => {
+          try {
+            const safe = t.trim().toUpperCase().replace(/[^A-Za-z0-9._=-]/g, "_");
+            const r = await fetch(`/data/close/${encodeURIComponent(safe)}.json`);
+            if (r.ok) {
+              const q = await r.json();
+              if (q && q.price > 0) {
+                quoteCache[t] = { ts: now, data: { ...q, live: false, source: "static-close" } };
+              }
+            }
+          } catch {
+            // 무시
+          }
+        })
+      );
     }
   }
 

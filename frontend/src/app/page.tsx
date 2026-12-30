@@ -11,7 +11,12 @@ import NotesTab from "@/components/tabs/NotesTab";
 import AssetEditSheet from "@/components/modals/AssetEditSheet";
 import OcrUploadModal from "@/components/modals/OcrUploadModal";
 import WaterDownModal from "@/components/modals/WaterDownModal";
+import SyncModal from "@/components/modals/SyncModal";
+import LoginModal from "@/components/modals/LoginModal";
 import { api } from "@/lib/api";
+import { loadDb, saveDbLocalOnly } from "@/lib/store";
+import { pullFromServer, subscribeSyncState, SyncStatus } from "@/lib/sync";
+import { fetchAuthState, restoreSavedHash, AuthState } from "@/lib/auth";
 
 const TAB_TITLES: Record<TabKey, string> = {
   home: "홈",
@@ -35,6 +40,16 @@ export default function AppPage() {
 
   const [editOpen, setEditOpen] = useState(false);
   const [ocrOpen, setOcrOpen] = useState(false);
+  const [syncOpen, setSyncOpen] = useState(false);
+  const [syncStatus, setSyncStatus] = useState<SyncStatus>("idle");
+  const [loginOpen, setLoginOpen] = useState(false);
+  const [auth, setAuth] = useState<AuthState>({
+    authenticated: false,
+    user: null,
+    providers: { kakao: false, google: false },
+    allowlist_enabled: false,
+  });
+  const [authError, setAuthError] = useState<{ code: string; provider?: string; email?: string } | null>(null);
   const [waterDownHolding, setWaterDownHolding] = useState<any>(null);
 
   const loadAll = useCallback(
@@ -63,6 +78,36 @@ export default function AppPage() {
     [selectedAccountId]
   );
 
+  const refreshAuthAndSync = useCallback(async () => {
+    const authRes = await fetchAuthState();
+    setAuth(authRes);
+    const syncRes = await pullFromServer({
+      getLocalDb: loadDb,
+      applyLocalDb: saveDbLocalOnly,
+    });
+    if (syncRes.updated) loadAll(false, selectedAccountId);
+  }, [loadAll, selectedAccountId]);
+
+  useEffect(() => {
+    restoreSavedHash();
+    const qs = new URLSearchParams(window.location.search);
+    const errCode = qs.get("auth_error");
+    if (errCode) {
+      setAuthError({
+        code: errCode,
+        provider: qs.get("provider") || undefined,
+        email: qs.get("email") || undefined,
+      });
+      setLoginOpen(true);
+      window.history.replaceState({}, "", window.location.pathname + window.location.hash);
+    }
+
+    const unsub = subscribeSyncState((s) => setSyncStatus(s.status));
+    refreshAuthAndSync();
+    return unsub;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   useEffect(() => {
     loadAll(false, selectedAccountId);
   }, [selectedAccountId, loadAll]);
@@ -85,6 +130,10 @@ export default function AppPage() {
         title={TAB_TITLES[activeTab]}
         onRefresh={() => loadAll(true, selectedAccountId)}
         refreshing={refreshing}
+        syncStatus={syncStatus}
+        onOpenSync={() => setSyncOpen(true)}
+        authUser={auth.user}
+        onOpenAuth={() => setLoginOpen(true)}
       />
 
       <main className="flex-1">
@@ -153,6 +202,23 @@ export default function AppPage() {
       <WaterDownModal
         holding={waterDownHolding}
         onClose={() => setWaterDownHolding(null)}
+      />
+
+      <SyncModal
+        open={syncOpen}
+        onClose={() => setSyncOpen(false)}
+        onSynced={() => loadAll(false, selectedAccountId)}
+      />
+
+      <LoginModal
+        open={loginOpen}
+        auth={auth}
+        authError={authError}
+        onClose={() => {
+          setLoginOpen(false);
+          setAuthError(null);
+        }}
+        onAuthChanged={() => refreshAuthAndSync()}
       />
     </div>
   );

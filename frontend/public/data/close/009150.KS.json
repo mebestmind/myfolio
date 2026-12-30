@@ -1,0 +1,10 @@
+{
+  "ticker": "009150.KS",
+  "price": 887000.0,
+  "prev_close": 921000.0,
+  "change_pct": -3.69,
+  "currency": "KRW",
+  "live": true,
+  "source": "naver",
+  "updated_at": "2026-12-31T01:41:55.739184+09:00"
+}

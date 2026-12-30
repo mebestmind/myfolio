@@ -1,0 +1,8 @@
+name = "myfolio"
+compatibility_date = "2026-12-30"
+pages_build_output_dir = "dist"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "myfolio-db"
+database_id = "4f05f91e-f8f0-4ce6-81b6-a1a373ecd239"

@@ -1,0 +1,10 @@
+{
+  "ticker": "NVDA",
+  "price": 136.81,
+  "prev_close": 134.93,
+  "change_pct": 1.39,
+  "currency": "USD",
+  "live": true,
+  "source": "yahoo",
+  "updated_at": "2026-12-31T01:41:55.739184+09:00"
+}

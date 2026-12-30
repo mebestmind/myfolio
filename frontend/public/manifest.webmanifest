@@ -1,0 +1,26 @@
+{
+  "name": "마이폴리오 (MyFolio) · 내 주식투자 관리",
+  "short_name": "마이폴리오",
+  "description": "다중 계좌 통합, 배당 계산기, 물타기 시뮬레이터, 시장 대시보드 PWA",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F2F5FA",
+  "theme_color": "#11203F",
+  "lang": "ko",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

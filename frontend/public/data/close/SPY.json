@@ -1,0 +1,10 @@
+{
+  "ticker": "SPY",
+  "price": 731.65,
+  "prev_close": 728.7,
+  "change_pct": 0.4,
+  "currency": "USD",
+  "live": true,
+  "source": "yahoo",
+  "updated_at": "2026-12-31T01:41:55.739184+09:00"
+}

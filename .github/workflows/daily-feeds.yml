@@ -1,0 +1,39 @@
+name: Daily Static Feeds Build
+
+on:
+  workflow_dispatch:
+  schedule:
+    # 평일 한국시간 08:30 (UTC 23:30 전날) & 16:00 (UTC 07:00)
+    - cron: "30 23 * * 0-4"
+    - cron: "0 7 * * 1-5"
+
+permissions:
+  contents: write
+
+jobs:
+  build-feeds:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install httpx
+        run: pip install httpx
+
+      - name: Generate static brief and per-ticker close JSON caches
+        run: python backend/scripts/build_static_feeds.py
+
+      - name: Commit updated static feeds if changed
+        run: |
+          git config user.name "myfolio-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add frontend/public/data frontend/public/build.json
+          if git diff --cached --quiet; then
+            echo "No feed changes."
+          else
+            git commit -m "chore: update daily static market feeds"
+            git push
+          fi

@@ -1,0 +1,10 @@
+{
+  "ticker": "^KQ11",
+  "price": 779.11,
+  "prev_close": 761.8,
+  "change_pct": 2.27,
+  "currency": "KRW",
+  "live": true,
+  "source": "naver",
+  "updated_at": "2026-12-31T01:41:55.739184+09:00"
+}

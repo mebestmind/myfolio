@@ -7,7 +7,7 @@ load_dotenv()
 
 from .database import init_db
 from .seed import seed_if_empty
-from .routers import assets, strategy, market, notes, ocr
+from .routers import assets, strategy, market, notes, ocr, user_store, auth
 
 
 @asynccontextmanager
@@ -32,6 +32,8 @@ app.include_router(strategy.router)
 app.include_router(market.router)
 app.include_router(notes.router)
 app.include_router(ocr.router)
+app.include_router(user_store.router)
+app.include_router(auth.router)
 
 
 @app.get("/api/health")

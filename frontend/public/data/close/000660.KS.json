@@ -1,0 +1,10 @@
+{
+  "ticker": "000660.KS",
+  "price": 1129000.0,
+  "prev_close": 1157000.0,
+  "change_pct": -2.42,
+  "currency": "KRW",
+  "live": true,
+  "source": "naver",
+  "updated_at": "2026-12-31T01:41:55.739184+09:00"
+}

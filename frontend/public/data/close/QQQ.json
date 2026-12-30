@@ -1,0 +1,10 @@
+{
+  "ticker": "QQQ",
+  "price": 670.78,
+  "prev_close": 669.19,
+  "change_pct": 0.24,
+  "currency": "USD",
+  "live": true,
+  "source": "yahoo",
+  "updated_at": "2026-12-31T01:41:55.739184+09:00"
+}

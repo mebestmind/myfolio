@@ -9,10 +9,15 @@ import {
   Plus,
   Trash2,
   Calculator,
+  ShieldAlert,
+  AlertTriangle,
+  Info,
+  CheckCircle2,
 } from "lucide-react";
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from "recharts";
 import { formatKRW, formatPrice, formatPct, trendColor } from "@/lib/format";
 import { api } from "@/lib/api";
+import { evaluatePensionRules } from "@/lib/pension-rules";
 
 interface AssetsTabProps {
   summary: any;
@@ -39,6 +44,7 @@ export default function AssetsTab({
   const [expandedMerged, setExpandedMerged] = useState<Record<string, boolean>>({});
   const [analysisView, setAnalysisView] = useState<"weight" | "sector">("weight");
   const [showAllHoldings, setShowAllHoldings] = useState(false);
+  const [showPensionDetail, setShowPensionDetail] = useState(true);
 
   if (!summary) return null;
 
@@ -49,6 +55,10 @@ export default function AssetsTab({
   const mergedHoldings = pa.holdings || [];
   const div = summary.dividend_summary || {};
   const proj = summary.projection || {};
+  const pensionCheck = evaluatePensionRules({
+    accounts,
+    currentAge: proj.current_age,
+  });
 
   const toggleAcc = (id: number) =>
     setExpandedAcc((prev) => ({ ...prev, [id]: !prev[id] }));
@@ -510,6 +520,132 @@ export default function AssetsTab({
             </div>
           )}
         </div>
+
+        {/* 연금 계좌 규칙 점검 카드 */}
+        {pensionCheck.hasPensionAccounts && (
+          <div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-100">
+            <button
+              type="button"
+              onClick={() => setShowPensionDetail((v) => !v)}
+              className="w-full flex items-center justify-between text-left"
+            >
+              <div>
+                <h2 className="text-sm font-bold text-slate-900">연금 계좌 규칙 점검</h2>
+                <p className="text-[11px] text-slate-500 mt-0.5">
+                  IRP·DC 위험자산 70% 한도 및 편입 제한 상품 자동 점검
+                </p>
+              </div>
+              <div className="flex items-center gap-1.5">
+                {pensionCheck.count.red > 0 && (
+                  <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-red-100 text-red-700">
+                    위반 {pensionCheck.count.red}
+                  </span>
+                )}
+                {pensionCheck.count.yellow > 0 && (
+                  <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800">
+                    확인 {pensionCheck.count.yellow}
+                  </span>
+                )}
+                {pensionCheck.count.red === 0 && pensionCheck.count.yellow === 0 && (
+                  <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-700">
+                    정상
+                  </span>
+                )}
+                {showPensionDetail ? (
+                  <ChevronUp className="w-4 h-4 text-slate-400" />
+                ) : (
+                  <ChevronDown className="w-4 h-4 text-slate-400" />
+                )}
+              </div>
+            </button>
+
+            {showPensionDetail && (
+              <div className="mt-3 space-y-3">
+                {/* 연금 계좌별 위험자산 비중 바 */}
+                <div className="space-y-2">
+                  {pensionCheck.accounts.map((rep) => (
+                    <div key={rep.accountId} className="bg-[#F8FAFC] rounded-xl p-2.5 border border-slate-100">
+                      <div className="flex items-center justify-between text-xs mb-1">
+                        <span className="font-bold text-slate-800">
+                          {rep.accountName}{" "}
+                          <span className="font-normal text-slate-400">({rep.category})</span>
+                        </span>
+                        <span
+                          className={`font-bold ${
+                            rep.subjectTo70Rule && rep.riskRatioPct > 70
+                              ? "text-red-600"
+                              : rep.subjectTo70Rule && rep.riskRatioPct >= 65
+                              ? "text-amber-600"
+                              : "text-[#16377E]"
+                          }`}
+                        >
+                          위험자산 {rep.riskRatioPct}%
+                          {rep.subjectTo70Rule ? " / 70%" : ""}
+                        </span>
+                      </div>
+                      <div className="relative w-full h-2 bg-slate-200 rounded-full overflow-hidden">
+                        <div
+                          className={`h-full rounded-full ${
+                            rep.subjectTo70Rule && rep.riskRatioPct > 70
+                              ? "bg-red-500"
+                              : rep.subjectTo70Rule && rep.riskRatioPct >= 65
+                              ? "bg-amber-500"
+                              : "bg-[#2557D6]"
+                          }`}
+                          style={{ width: `${Math.min(100, rep.riskRatioPct)}%` }}
+                        />
+                        {rep.subjectTo70Rule && (
+                          <div
+                            className="absolute top-0 bottom-0 w-0.5 bg-slate-900/60"
+                            style={{ left: "70%" }}
+                            title="위험자산 70% 한도"
+                          />
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {/* 점검 항목 목록 */}
+                <div className="space-y-1.5">
+                  {pensionCheck.findings.length === 0 ? (
+                    <div className="flex items-center gap-2 text-xs text-emerald-700 bg-emerald-50 rounded-xl p-2.5">
+                      <CheckCircle2 className="w-4 h-4 shrink-0" />
+                      <span>모든 연금 계좌가 규칙 기준을 충족하고 있습니다.</span>
+                    </div>
+                  ) : (
+                    pensionCheck.findings.map((f, idx) => {
+                      const style =
+                        f.severity === "red"
+                          ? "bg-red-50 text-red-800 border-red-100"
+                          : f.severity === "yellow"
+                          ? "bg-amber-50 text-amber-900 border-amber-100"
+                          : "bg-blue-50 text-blue-900 border-blue-100";
+                      const Icon =
+                        f.severity === "red"
+                          ? ShieldAlert
+                          : f.severity === "yellow"
+                          ? AlertTriangle
+                          : Info;
+                      return (
+                        <div
+                          key={`${f.code}-${idx}`}
+                          className={`rounded-xl p-2.5 border text-xs flex items-start gap-2 ${style}`}
+                        >
+                          <Icon className="w-4 h-4 shrink-0 mt-0.5" />
+                          <div>
+                            <div className="font-bold">{f.title}</div>
+                            <div className="text-[11px] opacity-90 mt-0.5">{f.detail}</div>
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
 
         {/* 예상 배당·분배금 & 이대로 모으면 (IMG_2290 ~ 2291 스타일) */}
         <div className="grid grid-cols-1 gap-3">

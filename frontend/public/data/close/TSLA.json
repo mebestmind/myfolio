@@ -1,0 +1,10 @@
+{
+  "ticker": "TSLA",
+  "price": 384.88,
+  "prev_close": 392.16,
+  "change_pct": -1.86,
+  "currency": "USD",
+  "live": true,
+  "source": "yahoo",
+  "updated_at": "2026-12-31T01:41:55.739184+09:00"
+}

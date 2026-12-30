@@ -99,6 +99,23 @@ def init_db() -> None:
                 dividend_yield REAL DEFAULT 0,
                 updated_at TEXT NOT NULL
             );
+
+            CREATE TABLE IF NOT EXISTS user_stores (
+                user_id TEXT PRIMARY KEY,
+                version INTEGER NOT NULL DEFAULT 1,
+                payload_json TEXT NOT NULL,
+                updated_at TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS user_store_backups (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id TEXT NOT NULL,
+                version INTEGER NOT NULL,
+                reason TEXT NOT NULL,
+                payload_json TEXT NOT NULL,
+                backed_up_at TEXT NOT NULL
+            );
             """
         )
 
