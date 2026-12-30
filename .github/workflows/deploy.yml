@@ -1,0 +1,47 @@
+# Managed by Wayline (Wayline 「프로그램 등록」이 만든 Cloudflare Pages 자동 배포 파일)
+# main 브랜치에 push하면 자동으로 빌드해서 Cloudflare Pages(myfolio.pages.dev)에 배포합니다.
+name: Deploy to Cloudflare Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  deployments: write
+
+concurrency:
+  group: deploy-cloudflare-pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 소스 받기
+        uses: actions/checkout@v7
+
+      - name: Node 준비
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: 의존성 설치
+        run: npm ci --legacy-peer-deps
+
+      - name: 빌드
+        run: npm run build
+
+      - name: 배포 정보 기록 (version.json)
+        run: |
+          echo "{\"commit\":\"${GITHUB_SHA}\",\"builtAt\":\"$(date -u +%Y-%m-%dT%H:%M:%SZ)\",\"runId\":\"${GITHUB_RUN_ID}\"}" > dist/version.json
+          cat dist/version.json
+
+      - name: Cloudflare Pages에 배포
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy dist --project-name=myfolio --branch=main

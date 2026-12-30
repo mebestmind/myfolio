@@ -1,0 +1,9 @@
+{
+  "name": "myfolio",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "npm --prefix frontend run dev",
+    "build": "([ -d frontend/node_modules ] || npm --prefix frontend install --no-audit --no-fund) && npm --prefix frontend run build && rm -rf dist && cp -R frontend/out dist"
+  }
+}
