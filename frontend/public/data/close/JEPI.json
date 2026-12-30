@@ -1,10 +1,10 @@
 {
   "ticker": "JEPI",
-  "price": 56.85,
+  "price": 56.76,
   "prev_close": 56.43,
-  "change_pct": 0.75,
+  "change_pct": 0.59,
   "currency": "USD",
   "live": true,
   "source": "yahoo",
-  "updated_at": "2026-12-31T01:41:55.739184+09:00"
+  "updated_at": "2026-12-31T02:55:21.414531+09:00"
 }

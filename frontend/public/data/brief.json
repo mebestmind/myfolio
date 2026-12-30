@@ -1,37 +1,378 @@
 {
-  "updated_at": "배치 갱신 · 2026-12-31 01:41 KST",
-  "generated_at_iso": "2026-12-31T01:41:55.739184+09:00",
+  "updated_at": "업데이트 2026-12-31 02:55 KST · 미국 지표, 한국 시간 기준",
+  "reestimated_at": "12-31 02:55",
+  "generated_at_iso": "2026-12-31T02:55:21.414531+09:00",
   "fomc": {
-    "target_range": "4.25 - 4.50%",
-    "effective_rate": "4.33%",
-    "us2y": "4.83%",
-    "us10y": "5.07%",
-    "next_meeting": "정기 FOMC 일정 기준"
+    "target_range": "4.00 - 4.25%",
+    "effective_rate": "4.14%",
+    "us2y": "4.85%",
+    "us10y": "5.04%",
+    "real10y": "2.87%",
+    "spread_10_2": "+0.19%p",
+    "next_meeting": "2027-01-27"
   },
   "axes": [
     {
       "name": "유동성",
-      "subtitle": "VIX 16.32 · 금융여건",
+      "subtitle": "연준자산·금융여건",
       "status": "우호",
-      "sigma": 0.17,
+      "sigma": -0.37,
       "favorable": 3,
       "unfavorable": 1
     },
     {
       "name": "금리",
-      "subtitle": "미국채 10년 5.07% · 스프레드",
-      "status": "경계",
-      "sigma": -0.44,
-      "favorable": 2,
-      "unfavorable": 2
+      "subtitle": "10년물·회사채 스프레드",
+      "status": "우호",
+      "sigma": -0.48,
+      "favorable": 3,
+      "unfavorable": 1
     },
     {
       "name": "이익",
-      "subtitle": "S&P +0.41% · 반도체 -1.55%",
+      "subtitle": "실질 기업이익(분기)",
       "status": "중립",
-      "sigma": -0.23,
+      "sigma": 0.32,
       "favorable": 2,
-      "unfavorable": 1
+      "unfavorable": 2
+    }
+  ],
+  "macro_map": {
+    "sp500": {
+      "key": "sp500",
+      "label": "S&P500",
+      "as_of_label": "2026년 12월 기준",
+      "actual": 7333,
+      "avg_sigma": -0.18,
+      "bucket": 2,
+      "status_label": "중립",
+      "models": [
+        {
+          "key": "liquidity",
+          "short": "유",
+          "name": "유동성",
+          "subtitle": "연준자산·금융여건",
+          "sigma": -0.37,
+          "bucket": 2,
+          "fair_value": 7640,
+          "diff_pct": -4.0,
+          "as_of": "26.12 기준"
+        },
+        {
+          "key": "rate",
+          "short": "금",
+          "name": "금리",
+          "subtitle": "10년물·회사채 스프레드",
+          "sigma": -0.48,
+          "bucket": 2,
+          "fair_value": 7418,
+          "diff_pct": -1.2,
+          "as_of": "26.12 기준"
+        },
+        {
+          "key": "earnings",
+          "short": "이",
+          "name": "이익",
+          "subtitle": "실질 기업이익(분기)",
+          "sigma": 0.32,
+          "bucket": 2,
+          "fair_value": 6972,
+          "diff_pct": 5.2,
+          "as_of": "26.07 기준"
+        }
+      ],
+      "summary": "S&P500 12월 기준 7,333. 세 모형이 말하는 적정 수준은 6,972~7,640예요. 다만 이 정도 차이는 평소에도 흔해서(세 모형 모두 ±1σ 안) 싸다·비싸다로 비중을 크게 바꿀 구간은 아니에요. 가장 싸게 보는 건 금리 모형(-0.48σ), 가장 비싸게 보는 건 이익 모형(+0.32σ)이에요."
+    },
+    "nasdaq": {
+      "key": "nasdaq",
+      "label": "나스닥",
+      "as_of_label": "2026년 12월 기준",
+      "actual": 24704,
+      "avg_sigma": -0.33,
+      "bucket": 2,
+      "status_label": "중립",
+      "models": [
+        {
+          "key": "liquidity",
+          "short": "유",
+          "name": "유동성",
+          "subtitle": "연준자산·금융여건",
+          "sigma": -0.55,
+          "bucket": 2,
+          "fair_value": 26544,
+          "diff_pct": -6.9,
+          "as_of": "26.12 기준"
+        },
+        {
+          "key": "rate",
+          "short": "금",
+          "name": "금리",
+          "subtitle": "10년물·회사채 스프레드",
+          "sigma": -0.33,
+          "bucket": 2,
+          "fair_value": 24995,
+          "diff_pct": -1.2,
+          "as_of": "26.12 기준"
+        },
+        {
+          "key": "earnings",
+          "short": "이",
+          "name": "이익",
+          "subtitle": "실질 기업이익(분기)",
+          "sigma": -0.1,
+          "bucket": 2,
+          "fair_value": 25111,
+          "diff_pct": -1.6,
+          "as_of": "26.07 기준"
+        }
+      ],
+      "summary": "나스닥 12월 기준 24,704. 세 모형이 말하는 적정 수준은 24,995~26,544예요. 다만 이 정도 차이는 평소에도 흔해서(세 모형 모두 ±1σ 안) 싸다·비싸다로 비중을 크게 바꿀 구간은 아니에요. 가장 싸게 보는 건 유동성 모형(-0.55σ), 가장 비싸게 보는 건 이익 모형(-0.10σ)이에요."
+    },
+    "nasdaq100": {
+      "key": "nasdaq100",
+      "label": "나스닥100",
+      "as_of_label": "2026년 12월 기준",
+      "actual": 27537,
+      "avg_sigma": -0.48,
+      "bucket": 2,
+      "status_label": "중립",
+      "models": [
+        {
+          "key": "liquidity",
+          "short": "유",
+          "name": "유동성",
+          "subtitle": "연준자산·금융여건",
+          "sigma": -0.66,
+          "bucket": 2,
+          "fair_value": 29976,
+          "diff_pct": -8.1,
+          "as_of": "26.12 기준"
+        },
+        {
+          "key": "rate",
+          "short": "금",
+          "name": "금리",
+          "subtitle": "10년물·회사채 스프레드",
+          "sigma": -0.51,
+          "bucket": 2,
+          "fair_value": 28102,
+          "diff_pct": -2.0,
+          "as_of": "26.12 기준"
+        },
+        {
+          "key": "earnings",
+          "short": "이",
+          "name": "이익",
+          "subtitle": "실질 기업이익(분기)",
+          "sigma": -0.28,
+          "bucket": 2,
+          "fair_value": 28716,
+          "diff_pct": -4.1,
+          "as_of": "26.07 기준"
+        }
+      ],
+      "summary": "나스닥100 12월 기준 27,537. 세 모형이 말하는 적정 수준은 28,102~29,976예요. 다만 이 정도 차이는 평소에도 흔해서(세 모형 모두 ±1σ 안) 싸다·비싸다로 비중을 크게 바꿀 구간은 아니에요. 가장 싸게 보는 건 유동성 모형(-0.66σ), 가장 비싸게 보는 건 이익 모형(-0.28σ)이에요."
+    }
+  },
+  "indicator_shocks": {
+    "active_count": 1,
+    "active_names": [
+      "구리"
+    ],
+    "cooled_count": 3,
+    "items": [
+      {
+        "key": "CL=F",
+        "name": "WTI 유가",
+        "group": "원자재",
+        "value": "$76.89",
+        "change_3m": "3개월 -10.3%",
+        "z_score": -0.76,
+        "state": "calm",
+        "state_label": "평온"
+      },
+      {
+        "key": "DFII10",
+        "name": "실질 10년물",
+        "group": "금리",
+        "value": "2.87%",
+        "change_3m": "3개월 -0.06%p",
+        "z_score": -0.58,
+        "state": "calm",
+        "state_label": "평온"
+      },
+      {
+        "key": "HG=F",
+        "name": "구리",
+        "group": "원자재",
+        "value": "$5.48",
+        "change_3m": "3개월 -17.0%",
+        "z_score": -1.87,
+        "state": "active",
+        "state_label": "진행 중"
+      },
+      {
+        "key": "^VIX",
+        "name": "VIX 공포지수",
+        "group": "변동성",
+        "value": "16.48",
+        "change_3m": "3개월 +0.9%",
+        "z_score": -0.07,
+        "state": "cooled",
+        "state_label": "꺼짐"
+      },
+      {
+        "key": "BAMLH0A0HYM2",
+        "name": "하이일드 스프레드",
+        "group": "신용",
+        "value": "3.51%p",
+        "change_3m": "3개월 +0.39%p",
+        "z_score": 0.83,
+        "state": "cooled",
+        "state_label": "꺼짐"
+      },
+      {
+        "key": "KRW=X",
+        "name": "원/달러 환율",
+        "group": "환율",
+        "value": "1,335원",
+        "change_3m": "3개월 -1.1%",
+        "z_score": -0.38,
+        "state": "cooled",
+        "state_label": "꺼짐"
+      }
+    ]
+  },
+  "market_shocks": {
+    "headline": "반도체가 지수보다 크게 약해요(튕) · 관세(주의) · 정책 불확실성(주의)",
+    "sector": [
+      {
+        "title": "반도체(SOX) vs S&P500",
+        "level": "alert",
+        "badge": "튕",
+        "main_line": "3개월 SOX -24.8% · S&P500 -4.2% → 차이 -20.7%p",
+        "sub_line_1": "1개월 차이 +0.7%p (12/30 기준)",
+        "sub_line_2": "2005년 이후 3개월 차이 하위 5% -11.0%p, 상위 5% +17.5%p"
+      }
+    ],
+    "events": [
+      {
+        "title": "관세·무역정책 불확실성",
+        "level": "warn",
+        "badge": "주의",
+        "main_line": "무역정책 불확실성 지수 1,274 (2026.10)",
+        "sub_line_1": "2005년 이후 상위 20% 267, 상위 5% 2,183",
+        "sub_line_2": "최근 1년 고점 3,179 (2025.11)"
+      },
+      {
+        "title": "정책·거시 불확실성 (EPU)",
+        "level": "warn",
+        "badge": "주의",
+        "main_line": "미국 경제정책 불확실성 지수 186 (2026.11)",
+        "sub_line_1": "2005년 이후 상위 20% 174, 상위 5% 249",
+        "sub_line_2": "최근 1년 고점 266 (2026.01)"
+      }
+    ]
+  },
+  "hot_indicators": [
+    {
+      "group": "유동성",
+      "name": "연준 총자산 (WALCL)",
+      "value": "$6.76T",
+      "sub": "주간 FRED"
+    },
+    {
+      "group": "유동성",
+      "name": "금융여건 (NFCI)",
+      "value": "-0.46",
+      "sub": "0 미만 완화"
+    },
+    {
+      "group": "금리",
+      "name": "미국채 10년물",
+      "value": "5.04%",
+      "sub": "10Y-2Y +0.19%p"
+    },
+    {
+      "group": "금리",
+      "name": "실질 10년물 (TIPS)",
+      "value": "2.87%",
+      "sub": "DFII10"
+    },
+    {
+      "group": "신용",
+      "name": "투자등급 스프레드",
+      "value": "0.96%p",
+      "sub": "IG OAS"
+    },
+    {
+      "group": "신용",
+      "name": "하이일드 스프레드",
+      "value": "3.51%p",
+      "sub": "HY OAS"
+    },
+    {
+      "group": "원자재",
+      "name": "WTI 유가",
+      "value": "$76.89",
+      "sub": "CL=F"
+    },
+    {
+      "group": "원자재",
+      "name": "구리 선물",
+      "value": "$5.48",
+      "sub": "HG=F"
+    }
+  ],
+  "calendar": [
+    {
+      "date": "2027-01-07",
+      "dday": "D-7",
+      "title": "미국 비농업 고용보고서 (NFP)",
+      "category": "고용",
+      "importance": "medium"
+    },
+    {
+      "date": "2027-01-13",
+      "dday": "D-13",
+      "title": "미국 소비자물가지수 (CPI)",
+      "category": "물가",
+      "importance": "medium"
+    },
+    {
+      "date": "2027-01-27",
+      "dday": "D-27",
+      "title": "FOMC 기준금리 결정",
+      "category": "FOMC",
+      "importance": "high"
+    },
+    {
+      "date": "2027-01-28",
+      "dday": "D-28",
+      "title": "미국 개인소비지출 물가 (PCE)",
+      "category": "물가",
+      "importance": "medium"
+    },
+    {
+      "date": "2027-03-17",
+      "dday": "D-76",
+      "title": "FOMC 기준금리 결정",
+      "category": "FOMC",
+      "importance": "high"
+    },
+    {
+      "date": "2027-04-28",
+      "dday": "D-118",
+      "title": "FOMC 기준금리 결정",
+      "category": "FOMC",
+      "importance": "high"
+    },
+    {
+      "date": "2027-06-09",
+      "dday": "D-160",
+      "title": "FOMC 기준금리 결정",
+      "category": "FOMC",
+      "importance": "high"
     }
   ]
 }

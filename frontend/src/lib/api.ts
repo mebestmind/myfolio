@@ -526,8 +526,14 @@ export const api = {
 
     return {
       updated_at: savedMacro.updated_at,
+      reestimated_at: savedMacro.reestimated_at || "",
       fomc: savedMacro.fomc,
       axes: savedMacro.axes,
+      macro_map: savedMacro.macro_map || null,
+      indicator_shocks: savedMacro.indicator_shocks || null,
+      market_shocks: savedMacro.market_shocks || null,
+      hot_indicators: savedMacro.hot_indicators || [],
+      calendar: savedMacro.calendar || [],
       key_indicators: [
         { group: "위험선호", name: "VIX 공포지수", value: `${(map["^VIX"]?.price || 15.8).toFixed(2)}`, change: `${(map["^VIX"]?.change_pct || 0) >= 0 ? "+" : ""}${(map["^VIX"]?.change_pct || 0).toFixed(2)}%`, alert: false },
         { group: "반도체", name: "필라델피아 반도체(SOX)", value: `${Math.round(map["^SOX"]?.price || 5120).toLocaleString()}`, change: `${(map["^SOX"]?.change_pct || 0) >= 0 ? "+" : ""}${(map["^SOX"]?.change_pct || 0).toFixed(2)}%`, alert: false },

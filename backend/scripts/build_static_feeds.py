@@ -17,6 +17,8 @@ from typing import Any, Dict, List, Optional
 
 import httpx
 
+from macro_models import build_macro_bundle
+
 KST = timezone(timedelta(hours=9))
 ROOT = Path(__file__).resolve().parents[2]
 PUBLIC_DIR = ROOT / "frontend" / "public"
@@ -219,8 +221,12 @@ def main() -> None:
         json.dumps(close_index, ensure_ascii=False, indent=2), encoding="utf-8"
     )
 
-    # 2. 거시 브리핑 정적 JSON
-    brief = build_brief(quotes, now_kst)
+    # 2. 거시 브리핑 정적 JSON (FRED 공개 CSV + Yahoo 시계열 기반 매크로 맵 포함)
+    try:
+        brief = build_macro_bundle(quotes, now_kst)
+    except Exception as exc:
+        print(f"MACRO_BUNDLE_FALLBACK: {exc}")
+        brief = build_brief(quotes, now_kst)
     (DATA_DIR / "brief.json").write_text(
         json.dumps(brief, ensure_ascii=False, indent=2), encoding="utf-8"
     )

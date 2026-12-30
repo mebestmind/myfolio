@@ -1,10 +1,10 @@
 {
   "ticker": "^TNX",
-  "price": 5.07,
+  "price": 5.06,
   "prev_close": 5.03,
-  "change_pct": 0.76,
+  "change_pct": 0.72,
   "currency": "USD",
   "live": true,
   "source": "yahoo",
-  "updated_at": "2026-12-31T01:41:55.739184+09:00"
+  "updated_at": "2026-12-31T02:55:21.414531+09:00"
 }

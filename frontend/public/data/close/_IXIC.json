@@ -1,10 +1,10 @@
 {
   "ticker": "^IXIC",
-  "price": 24752.57,
+  "price": 24701.73,
   "prev_close": 24745.98,
-  "change_pct": 0.03,
+  "change_pct": -0.18,
   "currency": "USD",
   "live": true,
   "source": "yahoo",
-  "updated_at": "2026-12-31T01:41:55.739184+09:00"
+  "updated_at": "2026-12-31T02:55:21.414531+09:00"
 }
