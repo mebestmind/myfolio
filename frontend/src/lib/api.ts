@@ -379,35 +379,99 @@ export const api = {
         (s: number, x: any) => s + (x.target_weight / totalW) * (x.dividend_yield || 0),
         0
       );
+      const safeWeight = items
+        .filter((x: any) => /안전|채권|MMF|머니마켓|예금|국고채/i.test(`${x.group_name || ""} ${x.name || ""}`))
+        .reduce((s: number, x: any) => s + Number(x.target_weight || 0), 0);
+      const riskWeight = Math.max(0, totalW - safeWeight);
+      const monthlyDivWeight = items
+        .filter((x: any) => String(x.dividend_months || "").split(",").filter(Boolean).length >= 12)
+        .reduce((s: number, x: any) => s + Number(x.target_weight || 0), 0);
+
       return {
         ...p,
         weighted_return_pct: Math.round(weightedRet * 100) / 100,
         expected_dividend_yield_pct: Math.round(avgDiv * 100) / 100,
+        risk_weight_pct: totalW > 0 ? Math.round((riskWeight / totalW) * 1000) / 10 : 0,
+        safe_weight_pct: totalW > 0 ? Math.round((safeWeight / totalW) * 1000) / 10 : 0,
+        monthly_div_ratio_pct: totalW > 0 ? Math.round((monthlyDivWeight / totalW) * 100) : 0,
         targets: items,
       };
     });
+  },
+
+  async getStrategyHistory() {
+    const db = loadDb();
+    return Array.isArray(db.strategy_history) ? db.strategy_history : [];
   },
 
   async createStrategyTarget(portfolioId: number, data: any) {
     const db = loadDb();
     const id = ++db.nextId;
     db.strategy_targets.push({ id, portfolio_id: portfolioId, ...data });
+    const port = (db.strategy_portfolios || []).find((p: any) => p.id === portfolioId);
+    const now = new Date();
+    const dateStr = `${now.getMonth() + 1}/${now.getDate()}`;
+    db.strategy_history = [
+      {
+        id: ++db.nextId,
+        date: dateStr,
+        kind: port?.kind || "GROWTH",
+        portfolio_name: port?.name || "전략",
+        action: "편입",
+        summary: `${data.name} (${data.target_weight}%) 편입`,
+      },
+      ...(db.strategy_history || []),
+    ].slice(0, 20);
     saveDb(db);
     return { id, status: "created" };
   },
 
   async updateStrategyTarget(targetId: number, data: any) {
     const db = loadDb();
+    const prev = (db.strategy_targets || []).find((t: any) => t.id === targetId);
     db.strategy_targets = db.strategy_targets.map((t: any) =>
       t.id === targetId ? { ...t, ...data } : t
     );
+    if (prev) {
+      const port = (db.strategy_portfolios || []).find((p: any) => p.id === prev.portfolio_id);
+      const now = new Date();
+      const dateStr = `${now.getMonth() + 1}/${now.getDate()}`;
+      db.strategy_history = [
+        {
+          id: ++db.nextId,
+          date: dateStr,
+          kind: port?.kind || "GROWTH",
+          portfolio_name: port?.name || "전략",
+          action: "비중조정",
+          summary: `${data.name || prev.name} 목표 비중 ${data.target_weight ?? prev.target_weight}%`,
+        },
+        ...(db.strategy_history || []),
+      ].slice(0, 20);
+    }
     saveDb(db);
     return { status: "updated" };
   },
 
   async deleteStrategyTarget(targetId: number) {
     const db = loadDb();
+    const prev = (db.strategy_targets || []).find((t: any) => t.id === targetId);
     db.strategy_targets = db.strategy_targets.filter((t: any) => t.id !== targetId);
+    if (prev) {
+      const port = (db.strategy_portfolios || []).find((p: any) => p.id === prev.portfolio_id);
+      const now = new Date();
+      const dateStr = `${now.getMonth() + 1}/${now.getDate()}`;
+      db.strategy_history = [
+        {
+          id: ++db.nextId,
+          date: dateStr,
+          kind: port?.kind || "GROWTH",
+          portfolio_name: port?.name || "전략",
+          action: "제외",
+          summary: `${prev.name} 제외`,
+        },
+        ...(db.strategy_history || []),
+      ].slice(0, 20);
+    }
     saveDb(db);
     return { status: "deleted" };
   },

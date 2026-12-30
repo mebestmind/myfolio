@@ -7,7 +7,7 @@ import { api } from "@/lib/api";
 interface StrategyTargetModalProps {
   open: boolean;
   portfolioId: number;
-  portfolioKind: "GROWTH" | "DIVIDEND";
+  portfolioKind: "GROWTH" | "DIVIDEND" | "SHORT_TERM" | "PENSION";
   editingTarget: any | null;
   onClose: () => void;
   onSaved: () => void;
@@ -50,7 +50,15 @@ export default function StrategyTargetModal({
       setDividendMonths(editingTarget.dividend_months || "1,2,3,4,5,6,7,8,9,10,11,12");
       setThesis(editingTarget.thesis || "");
     } else {
-      setGroupName(portfolioKind === "DIVIDEND" ? "월배당 ETF" : "핵심 성장");
+      setGroupName(
+        portfolioKind === "DIVIDEND"
+          ? "월배당 ETF"
+          : portfolioKind === "PENSION"
+          ? "위험자산"
+          : portfolioKind === "SHORT_TERM"
+          ? "단기 모멘텀"
+          : "핵심 성장"
+      );
       setTicker("");
       setName("");
       setMarket("KR");

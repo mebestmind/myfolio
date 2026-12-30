@@ -98,8 +98,10 @@ function createInitialDb() {
       { id: 3, category: "LOAN", name: "신용/주담대 대출", amount_krw: 35000000, subtitle: "갚을 것" },
     ],
     strategy_portfolios: [
-      { id: 1, name: "장기성장", kind: "GROWTH", description: "AI 밸류체인·미국지수 중심 목표 비중 관리", risk_profile: "공격형", benchmark_ticker: "^KS11" },
-      { id: 2, name: "현금배당", kind: "DIVIDEND", description: "매달 현금흐름이 들어오는 월배당 포트폴리오", risk_profile: "월 현금흐름", benchmark_ticker: "^KS11" },
+      { id: 1, name: "장기성장", kind: "GROWTH", description: "AI 밸류체인·미국지수 중심 · 공격·중립·안정 3가지", risk_profile: "대표 전략", benchmark_ticker: "^KS11" },
+      { id: 2, name: "현금배당", kind: "DIVIDEND", description: "배당으로 매달 현금이 들어오는 월 현금흐름 자산", risk_profile: "월 현금흐름", benchmark_ticker: "^KS11" },
+      { id: 3, name: "단기포트", kind: "SHORT_TERM", description: "주간·스윙 모멘텀 관심 종목 및 목표가 관리", risk_profile: "주간 스윙", benchmark_ticker: "^KS11" },
+      { id: 4, name: "IRP/연저펀", kind: "PENSION", description: "연금 계좌용 · IRP 위험 70% · 안전 30% ETF 배분", risk_profile: "연금 70:30", benchmark_ticker: "^KS11" },
     ],
     strategy_targets: [
       { id: 1, portfolio_id: 1, group_name: "AI 반도체", ticker: "NVDA", name: "엔비디아", market: "US", target_weight: 25, entry_price: 130, dividend_yield: 0.03, dividend_months: "3,6,9,12", thesis: "AI GPU 1위, 데이터센터 핵심" },
@@ -110,7 +112,12 @@ function createInitialDb() {
       { id: 6, portfolio_id: 2, group_name: "월배당 리츠", ticker: "AGNC", name: "AGNC Investment", market: "US", target_weight: 33.4, entry_price: 9.8, dividend_yield: 14.5, dividend_months: "1,2,3,4,5,6,7,8,9,10,11,12", thesis: "미국 월배당 모기지 리츠" },
       { id: 7, portfolio_id: 2, group_name: "국내 월배당 ETF", ticker: "472150.KS", name: "TIGER 배당커버드콜액티브", market: "KR", target_weight: 33.3, entry_price: 12800, dividend_yield: 9.8, dividend_months: "1,2,3,4,5,6,7,8,9,10,11,12", thesis: "ISA 절세 계좌 고배당 월배당" },
       { id: 8, portfolio_id: 2, group_name: "미국 배당 ETF", ticker: "441680.KS", name: "TIGER 미국배당다우존스", market: "KR", target_weight: 33.3, entry_price: 11900, dividend_yield: 3.6, dividend_months: "1,2,3,4,5,6,7,8,9,10,11,12", thesis: "연금저축 안정적 배당성장" },
+      { id: 9, portfolio_id: 4, group_name: "위험자산", ticker: "360750.KS", name: "TIGER 미국S&P500", market: "KR", target_weight: 30, entry_price: 19500, dividend_yield: 1.2, dividend_months: "1,4,7,10", thesis: "연금 핵심 미국 지수 ETF" },
+      { id: 10, portfolio_id: 4, group_name: "위험자산", ticker: "133690.KS", name: "TIGER 미국나스닥100", market: "KR", target_weight: 20, entry_price: 115000, dividend_yield: 0.6, dividend_months: "1,4,7,10", thesis: "연금 성장 코어 ETF" },
+      { id: 11, portfolio_id: 4, group_name: "위험자산", ticker: "441680.KS", name: "TIGER 미국배당다우존스", market: "KR", target_weight: 20, entry_price: 11900, dividend_yield: 3.6, dividend_months: "1,2,3,4,5,6,7,8,9,10,11,12", thesis: "연금 배당성장 ETF" },
+      { id: 12, portfolio_id: 4, group_name: "안전자산", ticker: "488770.KS", name: "KODEX 머니마켓액티브", market: "KR", target_weight: 30, entry_price: 101200, dividend_yield: 3.1, dividend_months: "1,2,3,4,5,6,7,8,9,10,11,12", thesis: "IRP 의무 안전자산 30% 파킹" },
     ],
+    strategy_history: [],
     insight_notes: [
       {
         id: 1,
@@ -160,7 +167,44 @@ export function loadDb() {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(init));
       return init;
     }
-    return JSON.parse(raw);
+    const parsed = JSON.parse(raw);
+    // 기존 사용자 로컬 DB에 신규 전략 포트(단기포트 / IRP·연저펀) 및 변경 이력 자동 보강
+    let mutated = false;
+    if (!Array.isArray(parsed.strategy_portfolios)) {
+      parsed.strategy_portfolios = createInitialDb().strategy_portfolios;
+      mutated = true;
+    } else {
+      const initDb = createInitialDb();
+      if (!parsed.strategy_portfolios.some((p: any) => p.kind === "SHORT_TERM")) {
+        const sp = initDb.strategy_portfolios.find((p: any) => p.kind === "SHORT_TERM");
+        if (sp) {
+          parsed.strategy_portfolios.push(sp);
+          mutated = true;
+        }
+      }
+      if (!parsed.strategy_portfolios.some((p: any) => p.kind === "PENSION")) {
+        const pp = initDb.strategy_portfolios.find((p: any) => p.kind === "PENSION");
+        if (pp) {
+          const newId = Math.max(4, ...(parsed.strategy_portfolios.map((p: any) => Number(p.id) || 0))) + 1;
+          parsed.strategy_portfolios.push({ ...pp, id: newId });
+          if (!Array.isArray(parsed.strategy_targets)) parsed.strategy_targets = [];
+          const defaultPensionTargets = initDb.strategy_targets.filter((t: any) => t.portfolio_id === 4);
+          for (const dt of defaultPensionTargets) {
+            parsed.nextId = (parsed.nextId || 100) + 1;
+            parsed.strategy_targets.push({ ...dt, id: parsed.nextId, portfolio_id: newId });
+          }
+          mutated = true;
+        }
+      }
+    }
+    if (!Array.isArray(parsed.strategy_history)) {
+      parsed.strategy_history = [];
+      mutated = true;
+    }
+    if (mutated) {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
+    }
+    return parsed;
   } catch {
     return createInitialDb();
   }
