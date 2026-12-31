@@ -23,6 +23,11 @@ export interface SyncState {
 
 let cachedEndpoint: string | null = null;
 let pushTimer: ReturnType<typeof setTimeout> | null = null;
+let authSessionActive = false;
+
+export function setAuthSyncActive(active: boolean) {
+  authSessionActive = !!active;
+}
 
 let currentState: SyncState = {
   status: "idle",
@@ -121,10 +126,10 @@ export async function pullFromServer(options: {
   const isLocalHost =
     window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1";
   const key = getSyncKey();
-  if (!isLocalHost && key.length < 4) {
+  if (!isLocalHost && !authSessionActive && key.length < 4) {
     emit({
       status: "unconfigured",
-      message: "동기화 키(4자 이상)를 설정하면 PC·스마트폰 간 자동 동기화됩니다.",
+      message: "소셜 로그인 또는 동기화 키(4자 이상)를 설정하면 자동 동기화됩니다.",
     });
     return { updated: false, state: currentState };
   }
@@ -186,8 +191,8 @@ export async function pushToServer(
   const isLocalHost =
     window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1";
   const key = getSyncKey();
-  if (!isLocalHost && key.length < 4) {
-    emit({ status: "unconfigured", message: "동기화 키 미설정 (로컬 저장됨)" });
+  if (!isLocalHost && !authSessionActive && key.length < 4) {
+    emit({ status: "unconfigured", message: "로그인 또는 동기화 키 미설정 (로컬 저장됨)" });
     return currentState;
   }
 

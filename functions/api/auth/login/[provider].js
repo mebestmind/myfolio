@@ -26,7 +26,6 @@ export async function onRequestGet(context) {
       client_id: clientId,
       redirect_uri: redirectUri,
       state,
-      scope: "account_email profile_nickname",
     });
     authUrl = `https://kauth.kakao.com/oauth/authorize?${qs.toString()}`;
   } else if (provider === "google") {

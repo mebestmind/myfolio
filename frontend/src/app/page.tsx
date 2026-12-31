@@ -15,7 +15,7 @@ import SyncModal from "@/components/modals/SyncModal";
 import LoginModal from "@/components/modals/LoginModal";
 import { api } from "@/lib/api";
 import { loadDb, saveDbLocalOnly } from "@/lib/store";
-import { pullFromServer, subscribeSyncState, SyncStatus } from "@/lib/sync";
+import { pullFromServer, setAuthSyncActive, subscribeSyncState, SyncStatus } from "@/lib/sync";
 import { fetchAuthState, restoreSavedHash, AuthState } from "@/lib/auth";
 
 const TAB_TITLES: Record<TabKey, string> = {
@@ -81,6 +81,7 @@ export default function AppPage() {
   const refreshAuthAndSync = useCallback(async () => {
     const authRes = await fetchAuthState();
     setAuth(authRes);
+    setAuthSyncActive(!!authRes.authenticated);
     const syncRes = await pullFromServer({
       getLocalDb: loadDb,
       applyLocalDb: saveDbLocalOnly,

@@ -66,7 +66,11 @@ export async function onRequestGet(context) {
         headers: { Authorization: `Bearer ${tok.access_token}` },
       });
       const me = await meRes.json();
+      const kakaoId = me?.id ? String(me.id) : "";
       email = String(me?.kakao_account?.email || "").trim().toLowerCase();
+      if (!email && kakaoId) {
+        email = `kakao_${kakaoId}@kakao.local`;
+      }
       name = String(me?.kakao_account?.profile?.nickname || me?.properties?.nickname || "").trim();
     } else if (provider === "google") {
       const clientId = String(context.env?.GOOGLE_CLIENT_ID || "").trim();
