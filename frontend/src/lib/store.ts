@@ -10,6 +10,8 @@ export const POPULAR_SYMBOLS = [
   { ticker: "035420.KS", name: "NAVER", market: "KR", asset_type: "STOCK", currency: "KRW", sector: "IT/플랫폼" },
   { ticker: "035720.KS", name: "카카오", market: "KR", asset_type: "STOCK", currency: "KRW", sector: "IT/플랫폼" },
   { ticker: "009150.KS", name: "삼성전기", market: "KR", asset_type: "STOCK", currency: "KRW", sector: "IT부품" },
+  { ticker: "018260.KS", name: "삼성에스디에스", market: "KR", asset_type: "STOCK", currency: "KRW", sector: "데이터센터" },
+  { ticker: "108490.KQ", name: "로보티즈", market: "KR", asset_type: "STOCK", currency: "KRW", sector: "피지컬AI" },
   { ticker: "373220.KS", name: "LG에너지솔루션", market: "KR", asset_type: "STOCK", currency: "KRW", sector: "2차전지" },
   { ticker: "006400.KS", name: "삼성SDI", market: "KR", asset_type: "STOCK", currency: "KRW", sector: "2차전지" },
   { ticker: "012450.KS", name: "한화에어로스페이스", market: "KR", asset_type: "STOCK", currency: "KRW", sector: "방산" },
@@ -20,7 +22,11 @@ export const POPULAR_SYMBOLS = [
   { ticker: "441680.KS", name: "TIGER 미국배당다우존스", market: "KR", asset_type: "ETF", currency: "KRW", sector: "배당ETF" },
   { ticker: "472150.KS", name: "TIGER 배당커버드콜액티브", market: "KR", asset_type: "ETF", currency: "KRW", sector: "배당ETF" },
   { ticker: "488770.KS", name: "KODEX 머니마켓액티브", market: "KR", asset_type: "ETF", currency: "KRW", sector: "채권/MMF" },
+  { ticker: "ANT", name: "앤스로픽 (Anthropic)", market: "US", asset_type: "STOCK", currency: "USD", sector: "LLM" },
   { ticker: "NVDA", name: "엔비디아 (NVIDIA)", market: "US", asset_type: "STOCK", currency: "USD", sector: "AI/반도체" },
+  { ticker: "NET", name: "클라우드플레어 (Cloudflare)", market: "US", asset_type: "STOCK", currency: "USD", sector: "AI 인프라 SW" },
+  { ticker: "TEM", name: "템퍼스 AI (Tempus AI)", market: "US", asset_type: "STOCK", currency: "USD", sector: "AI응용" },
+  { ticker: "TXG", name: "10X 제노믹스 (10x Genomics)", market: "US", asset_type: "STOCK", currency: "USD", sector: "AI응용" },
   { ticker: "AAPL", name: "애플 (Apple)", market: "US", asset_type: "STOCK", currency: "USD", sector: "빅테크" },
   { ticker: "MSFT", name: "마이크로소프트 (Microsoft)", market: "US", asset_type: "STOCK", currency: "USD", sector: "빅테크" },
   { ticker: "AMZN", name: "아마존 (Amazon)", market: "US", asset_type: "STOCK", currency: "USD", sector: "빅테크" },
@@ -104,11 +110,17 @@ function createInitialDb() {
       { id: 4, name: "IRP/연저펀", kind: "PENSION", description: "연금 계좌용 · IRP 위험 70% · 안전 30% ETF 배분", risk_profile: "연금 70:30", benchmark_ticker: "^KS11" },
     ],
     strategy_targets: [
-      { id: 1, portfolio_id: 1, group_name: "AI 반도체", ticker: "NVDA", name: "엔비디아", market: "US", target_weight: 25, entry_price: 130, dividend_yield: 0.03, dividend_months: "3,6,9,12", thesis: "AI GPU 1위, 데이터센터 핵심" },
-      { id: 2, portfolio_id: 1, group_name: "국내 메모리", ticker: "000660.KS", name: "SK하이닉스", market: "KR", target_weight: 20, entry_price: 185000, dividend_yield: 0.8, dividend_months: "4,5,8,11", thesis: "HBM 글로벌 1위" },
-      { id: 3, portfolio_id: 1, group_name: "국내 메모리", ticker: "005930.KS", name: "삼성전자", market: "KR", target_weight: 15, entry_price: 65000, dividend_yield: 2.1, dividend_months: "4,5,8,11", thesis: "메모리·파운드리 밸류에이션 매력" },
-      { id: 4, portfolio_id: 1, group_name: "미국 지수", ticker: "360750.KS", name: "TIGER 미국S&P500", market: "KR", target_weight: 25, entry_price: 19000, dividend_yield: 1.2, dividend_months: "1,4,7,10", thesis: "장기 우상향 코어" },
-      { id: 5, portfolio_id: 1, group_name: "미국 지수", ticker: "133690.KS", name: "TIGER 미국나스닥100", market: "KR", target_weight: 15, entry_price: 115000, dividend_yield: 0.6, dividend_months: "1,4,7,10", thesis: "빅테크 성장 집중" },
+      { id: 1, portfolio_id: 1, group_name: "LLM", ticker: "ANT", name: "앤스로픽", market: "US", target_weight: 20, entry_price: 110.74, dividend_yield: 0, dividend_months: "3,6,9,12", thesis: "기업용 LLM 1위, 매출 급증" },
+      { id: 2, portfolio_id: 1, group_name: "DC", ticker: "018260.KS", name: "삼성에스디에스", market: "KR", target_weight: 10, entry_price: 299000, dividend_yield: 1.5, dividend_months: "4", thesis: "한국 AI 데이터센터 + 보안·클라우드" },
+      { id: 3, portfolio_id: 1, group_name: "DC HW", ticker: "000660.KS", name: "SK하이닉스", market: "KR", target_weight: 15, entry_price: 1265695, dividend_yield: 0.8, dividend_months: "4,5,8,11", thesis: "HBM 1위" },
+      { id: 4, portfolio_id: 1, group_name: "DC HW", ticker: "005930.KS", name: "삼성전자", market: "KR", target_weight: 10, entry_price: 193743, dividend_yield: 2.1, dividend_months: "4,5,8,11", thesis: "메모리 가격↑, HBM4 공급" },
+      { id: 5, portfolio_id: 1, group_name: "DC HW", ticker: "009150.KS", name: "삼성전기", market: "KR", target_weight: 5, entry_price: 939619, dividend_yield: 0.9, dividend_months: "4", thesis: "AI 서버 MLCC·기판" },
+      { id: 21, portfolio_id: 1, group_name: "DC HW", ticker: "NVDA", name: "엔비디아", market: "US", target_weight: 5, entry_price: 156.73, dividend_yield: 0.03, dividend_months: "3,6,9,12", thesis: "AI GPU 1위" },
+      { id: 22, portfolio_id: 1, group_name: "AI 인프라 SW", ticker: "NET", name: "클라우드플레어", market: "US", target_weight: 10, entry_price: 349.55, dividend_yield: 0, dividend_months: "3,6,9,12", thesis: "AI 트래픽을 받는 클라우드 네트워크·보안" },
+      { id: 23, portfolio_id: 1, group_name: "피지컬AI", ticker: "108490.KQ", name: "로보티즈", market: "KR", target_weight: 5, entry_price: 289000, dividend_yield: 0, dividend_months: "4", thesis: "로봇 액추에이터 · 2027년 로봇 개화 기대" },
+      { id: 24, portfolio_id: 1, group_name: "AI응용", ticker: "TEM", name: "템퍼스 AI", market: "US", target_weight: 5, entry_price: 64.75, dividend_yield: 0, dividend_months: "3,6,9,12", thesis: "AI 정밀의료 · 유전체 데이터" },
+      { id: 25, portfolio_id: 1, group_name: "AI응용", ticker: "TXG", name: "10X 제노믹스", market: "US", target_weight: 5, entry_price: 71.94, dividend_yield: 0, dividend_months: "3,6,9,12", thesis: "단일세포·공간 유전체 장비 · AI 학습용 생물 데이터" },
+      { id: 26, portfolio_id: 1, group_name: "현금", ticker: "488770.KS", name: "서비스 대기 현금 (KODEX 머니마켓액티브)", market: "KR", target_weight: 10, entry_price: 102930, dividend_yield: 3.1, dividend_months: "1,2,3,4,5,6,7,8,9,10,11,12", thesis: "AI응용 서비스가 나오면 옮길 돈 · KODEX 머니마켓액티브" },
       { id: 6, portfolio_id: 2, group_name: "월배당 리츠", ticker: "AGNC", name: "AGNC Investment", market: "US", target_weight: 33.4, entry_price: 9.8, dividend_yield: 14.5, dividend_months: "1,2,3,4,5,6,7,8,9,10,11,12", thesis: "미국 월배당 모기지 리츠" },
       { id: 7, portfolio_id: 2, group_name: "국내 월배당 ETF", ticker: "472150.KS", name: "TIGER 배당커버드콜액티브", market: "KR", target_weight: 33.3, entry_price: 12800, dividend_yield: 9.8, dividend_months: "1,2,3,4,5,6,7,8,9,10,11,12", thesis: "ISA 절세 계좌 고배당 월배당" },
       { id: 8, portfolio_id: 2, group_name: "미국 배당 ETF", ticker: "441680.KS", name: "TIGER 미국배당다우존스", market: "KR", target_weight: 33.3, entry_price: 11900, dividend_yield: 3.6, dividend_months: "1,2,3,4,5,6,7,8,9,10,11,12", thesis: "연금저축 안정적 배당성장" },
@@ -200,6 +212,23 @@ export function loadDb() {
     if (!Array.isArray(parsed.strategy_history)) {
       parsed.strategy_history = [];
       mutated = true;
+    }
+    if (!parsed.growth_v2_applied) {
+      const initDb = createInitialDb();
+      const growthPort = (parsed.strategy_portfolios || []).find((p: any) => p.kind === "GROWTH");
+      if (growthPort) {
+        const gId = growthPort.id;
+        parsed.strategy_targets = (parsed.strategy_targets || []).filter(
+          (t: any) => t.portfolio_id !== gId
+        );
+        const newGrowthTargets = initDb.strategy_targets.filter((t: any) => t.portfolio_id === 1);
+        for (const gt of newGrowthTargets) {
+          parsed.nextId = (parsed.nextId || 100) + 1;
+          parsed.strategy_targets.push({ ...gt, id: parsed.nextId, portfolio_id: gId });
+        }
+        parsed.growth_v2_applied = true;
+        mutated = true;
+      }
     }
     if (mutated) {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
