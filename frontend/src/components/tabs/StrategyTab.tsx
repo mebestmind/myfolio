@@ -18,6 +18,7 @@ import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from 
 import { api } from "@/lib/api";
 import { formatKRW, formatPct, formatPrice, trendColor } from "@/lib/format";
 import StrategyTargetModal from "../modals/StrategyTargetModal";
+import { MultiReturnChart } from "@/components/StockChartCard";
 
 interface StrategyTabProps {
   strategies: any[];
@@ -38,6 +39,7 @@ const STACK_COLORS = ["#16377E", "#2557D6", "#3B82F6", "#0D9488", "#6366F1", "#F
 export default function StrategyTab({ strategies, onReload }: StrategyTabProps) {
   const [activeKind, setActiveKind] = useState<StrategyKind | null>(null);
   const [riskTier, setRiskTier] = useState<RiskTier>("aggressive");
+  const [pensionMode, setPensionMode] = useState<"IRP" | "PENSION_SAVING">("IRP");
   const [investmentMan, setInvestmentMan] = useState<number>(5000);
   const [divCalc, setDivCalc] = useState<any>(null);
   const [selectedMonth, setSelectedMonth] = useState<number>(1);
@@ -376,81 +378,126 @@ export default function StrategyTab({ strategies, onReload }: StrategyTabProps) 
       </div>
 
       <div className="px-4 space-y-3">
-        {/* 장기성장 성향 전환 */}
+        {/* 장기성장 성향 전환 + 벤치마크 비교 곡선 */}
         {activeKind === "GROWTH" && (
-          <div className="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-100 space-y-2.5">
-            <div className="grid grid-cols-3 gap-1.5 bg-slate-100 p-1 rounded-xl">
-              {RISK_TIERS.map((rt) => (
-                <button
-                  key={rt.key}
-                  onClick={() => setRiskTier(rt.key)}
-                  className={`py-1.5 text-xs font-bold rounded-lg transition ${
-                    riskTier === rt.key
-                      ? "bg-[#102C6B] text-white shadow-sm"
-                      : "text-slate-600 hover:text-slate-900"
-                  }`}
+          <>
+            <div className="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-100 space-y-2.5">
+              <div className="grid grid-cols-3 gap-1.5 bg-slate-100 p-1 rounded-xl">
+                {RISK_TIERS.map((rt) => (
+                  <button
+                    key={rt.key}
+                    onClick={() => setRiskTier(rt.key)}
+                    className={`py-1.5 text-xs font-bold rounded-lg transition ${
+                      riskTier === rt.key
+                        ? "bg-[#102C6B] text-white shadow-sm"
+                        : "text-slate-600 hover:text-slate-900"
+                    }`}
+                  >
+                    {rt.label}
+                  </button>
+                ))}
+              </div>
+              <div className="flex items-center justify-between text-xs px-1">
+                <span className="text-slate-500">
+                  주식 목표 <span className="font-bold text-slate-900">{Math.round(activeRiskMeta.equityScale * 100)}%</span>
+                  {activeRiskMeta.cashPct > 0 && (
+                    <>
+                      {" "}· 현금/채권 완충 <span className="font-bold text-emerald-700">{activeRiskMeta.cashPct}%</span>
+                    </>
+                  )}
+                </span>
+                <span
+                  className={`font-extrabold ${trendColor(
+                    riskTier === "aggressive"
+                      ? growthAggressiveRet
+                      : riskTier === "balanced"
+                      ? growthBalancedRet
+                      : growthConservativeRet
+                  )}`}
                 >
-                  {rt.label}
-                </button>
-              ))}
+                  {formatPct(
+                    riskTier === "aggressive"
+                      ? growthAggressiveRet
+                      : riskTier === "balanced"
+                      ? growthBalancedRet
+                      : growthConservativeRet
+                  )}
+                </span>
+              </div>
             </div>
-            <div className="flex items-center justify-between text-xs px-1">
-              <span className="text-slate-500">
-                주식 목표 <span className="font-bold text-slate-900">{Math.round(activeRiskMeta.equityScale * 100)}%</span>
-                {activeRiskMeta.cashPct > 0 && (
-                  <>
-                    {" "}· 현금/채권 완충 <span className="font-bold text-emerald-700">{activeRiskMeta.cashPct}%</span>
-                  </>
-                )}
-              </span>
-              <span
-                className={`font-extrabold ${trendColor(
-                  riskTier === "aggressive"
-                    ? growthAggressiveRet
-                    : riskTier === "balanced"
-                    ? growthBalancedRet
-                    : growthConservativeRet
-                )}`}
-              >
-                {formatPct(
-                  riskTier === "aggressive"
-                    ? growthAggressiveRet
-                    : riskTier === "balanced"
-                    ? growthBalancedRet
-                    : growthConservativeRet
-                )}
-              </span>
-            </div>
-          </div>
+
+            {activePort?.targets?.length > 0 && (
+              <div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-2">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-sm font-bold text-slate-900">핵심 종목 vs 코스피 · 나스닥 추이</h2>
+                  <span className="text-[10.5px] text-slate-400">0% 정규화 비교</span>
+                </div>
+                <MultiReturnChart
+                  items={[
+                    ...activePort.targets.slice(0, 3).map((t: any) => ({ ticker: t.ticker, name: t.name })),
+                    { ticker: "^KS11", name: "코스피" },
+                    { ticker: "^IXIC", name: "나스닥" },
+                  ]}
+                />
+              </div>
+            )}
+          </>
         )}
 
-        {/* IRP / 연저펀 70:30 규정 게이지 */}
+        {/* IRP / 연저펀 모드 전환 및 규정 게이지 */}
         {activeKind === "PENSION" && activePort && (
           <div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-2.5">
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-bold text-slate-900">IRP 위험자산 70% 한도 점검</h2>
-              {activePort.risk_weight_pct > 70 ? (
-                <span className="flex items-center gap-1 text-[11px] font-extrabold text-rose-600">
-                  <AlertTriangle className="w-3.5 h-3.5" /> 70% 초과
-                </span>
-              ) : (
-                <span className="text-[11px] font-extrabold text-emerald-700">규정 적합</span>
-              )}
+            <div className="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-xl">
+              <button
+                onClick={() => setPensionMode("IRP")}
+                className={`py-1.5 text-xs font-bold rounded-lg transition ${
+                  pensionMode === "IRP" ? "bg-[#102C6B] text-white shadow-sm" : "text-slate-600"
+                }`}
+              >
+                IRP (위험 70 · 안전 30)
+              </button>
+              <button
+                onClick={() => setPensionMode("PENSION_SAVING")}
+                className={`py-1.5 text-xs font-bold rounded-lg transition ${
+                  pensionMode === "PENSION_SAVING" ? "bg-[#102C6B] text-white shadow-sm" : "text-slate-600"
+                }`}
+              >
+                연금저축 (한도 없음)
+              </button>
             </div>
-            <div className="w-full h-3 rounded-full overflow-hidden flex bg-slate-100">
-              <div
-                style={{ width: `${Math.min(100, activePort.risk_weight_pct)}%` }}
-                className={activePort.risk_weight_pct > 70 ? "bg-rose-500" : "bg-indigo-600"}
-              />
-              <div
-                style={{ width: `${Math.min(100, activePort.safe_weight_pct)}%` }}
-                className="bg-emerald-500"
-              />
-            </div>
-            <div className="flex justify-between text-xs text-slate-600">
-              <span>위험자산(주식 ETF): <b>{activePort.risk_weight_pct}%</b></span>
-              <span>안전자산(채권·MMF): <b>{activePort.safe_weight_pct}%</b></span>
-            </div>
+
+            {pensionMode === "IRP" ? (
+              <>
+                <div className="flex items-center justify-between">
+                  <h2 className="text-sm font-bold text-slate-900">IRP 위험자산 70% 한도 점검</h2>
+                  {activePort.risk_weight_pct > 70 ? (
+                    <span className="flex items-center gap-1 text-[11px] font-extrabold text-rose-600">
+                      <AlertTriangle className="w-3.5 h-3.5" /> 70% 초과
+                    </span>
+                  ) : (
+                    <span className="text-[11px] font-extrabold text-emerald-700">규정 적합</span>
+                  )}
+                </div>
+                <div className="w-full h-3 rounded-full overflow-hidden flex bg-slate-100">
+                  <div
+                    style={{ width: `${Math.min(100, activePort.risk_weight_pct)}%` }}
+                    className={activePort.risk_weight_pct > 70 ? "bg-rose-500" : "bg-indigo-600"}
+                  />
+                  <div
+                    style={{ width: `${Math.min(100, activePort.safe_weight_pct)}%` }}
+                    className="bg-emerald-500"
+                  />
+                </div>
+                <div className="flex justify-between text-xs text-slate-600">
+                  <span>위험자산(주식 ETF): <b>{activePort.risk_weight_pct}%</b></span>
+                  <span>안전자산(채권·MMF): <b>{activePort.safe_weight_pct}%</b></span>
+                </div>
+              </>
+            ) : (
+              <div className="rounded-xl bg-blue-50/60 border border-blue-100 p-3 text-xs text-slate-700">
+                <b>연금저축펀드</b>는 IRP와 달리 위험자산 70% 한도가 없어 주식형 ETF를 100%까지 담을 수 있습니다. (단, 레버리지·인버스 ETF는 제한)
+              </div>
+            )}
           </div>
         )}
 

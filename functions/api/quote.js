@@ -107,8 +107,95 @@ async function fetchQuote(ticker) {
   return await fetchYahoo(ticker);
 }
 
+async function fetchYahooChart(ticker, range = "1y", interval = "1d") {
+  const safeRange = ["1d", "5d", "1mo", "3mo", "6mo", "1y", "3y", "5y"].includes(range)
+    ? range
+    : "1y";
+  const safeInterval = ["5m", "15m", "1d", "1wk", "1mo"].includes(interval)
+    ? interval
+    : safeRange === "1d"
+    ? "5m"
+    : "1d";
+
+  const tryOne = async (tk) => {
+    try {
+      const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(
+        tk
+      )}?range=${safeRange}&interval=${safeInterval}`;
+      const res = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0" } });
+      if (!res.ok) return null;
+      const json = await res.json();
+      const result = json?.chart?.result?.[0];
+      if (!result) return null;
+      const meta = result.meta || {};
+      const ts = result.timestamp || [];
+      const closes = result.indicators?.quote?.[0]?.close || [];
+      const points = [];
+      for (let i = 0; i < ts.length; i++) {
+        const c = closes[i];
+        if (typeof c !== "number" || !Number.isFinite(c) || c <= 0) continue;
+        const dt = new Date(ts[i] * 1000);
+        const dStr =
+          safeRange === "1d"
+            ? `${String(dt.getHours()).padStart(2, "0")}:${String(dt.getMinutes()).padStart(2, "0")}`
+            : dt.toISOString().slice(0, 10);
+        points.push({ d: dStr, c: Math.round(c * 100) / 100 });
+      }
+      if (points.length === 0) return null;
+      const last = points[points.length - 1].c;
+      const prev =
+        meta.chartPreviousClose ??
+        meta.previousClose ??
+        (points.length >= 2 ? points[points.length - 2].c : last);
+      const pct = prev > 0 ? ((last - prev) / prev) * 100 : 0;
+      const currency =
+        tk.endsWith(".KS") || tk.endsWith(".KQ") || tk === "KRW=X" ? "KRW" : "USD";
+      const allC = points.map((p) => p.c);
+      return {
+        ticker: tk,
+        price: Math.round((meta.regularMarketPrice ?? last) * 100) / 100,
+        change_pct: Math.round(pct * 100) / 100,
+        currency,
+        high52w: meta.fiftyTwoWeekHigh ?? Math.max(...allC),
+        low52w: meta.fiftyTwoWeekLow ?? Math.min(...allC),
+        live: true,
+        points,
+      };
+    } catch {
+      return null;
+    }
+  };
+
+  const t = ticker.trim().toUpperCase();
+  if (/^\d{6}$/.test(t)) {
+    return (await tryOne(`${t}.KS`)) || (await tryOne(`${t}.KQ`));
+  }
+  return await tryOne(t);
+}
+
 export async function onRequestGet(context) {
   const url = new URL(context.request.url);
+
+  // 실시간 종목/ETF 차트 조회: GET /api/quote?chart=1&ticker=005930.KS&range=1y&interval=1d
+  if (url.searchParams.get("chart") === "1") {
+    const tk = (url.searchParams.get("ticker") || "").trim();
+    const range = url.searchParams.get("range") || "1y";
+    const interval = url.searchParams.get("interval") || "1d";
+    if (!tk) {
+      return new Response(JSON.stringify({ error: "ticker required", points: [] }), {
+        status: 400,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+    const chart = await fetchYahooChart(tk, range, interval);
+    return new Response(JSON.stringify(chart || { ticker: tk, points: [], live: false }), {
+      headers: {
+        "Content-Type": "application/json",
+        "Cache-Control": "public, max-age=30",
+      },
+    });
+  }
+
   const raw = url.searchParams.get("tickers") || "";
   const tickers = [...new Set(raw.split(",").map((s) => s.trim()).filter(Boolean))].slice(0, 40);
 

@@ -9,13 +9,13 @@ import {
   Percent,
   ChevronRight,
   ChevronDown,
-  Scale,
   Newspaper,
 } from "lucide-react";
 import { api } from "@/lib/api";
 import { POPULAR_SYMBOLS } from "@/lib/store";
 import { formatPct, trendColor } from "@/lib/format";
 import MacroModelCharts from "@/components/MacroModelCharts";
+import { StockChartCard, MultiReturnChart } from "@/components/StockChartCard";
 
 interface MarketTabProps {
   indices: any[];
@@ -163,9 +163,12 @@ export default function MarketTab({ indices, macro }: MarketTabProps) {
   // 종목/ETF 검색 & 비교
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<any[]>([]);
-  const [quote, setQuote] = useState<any>(null);
+  const [quote, setQuote] = useState<any>({ ticker: "005930.KS", name: "삼성전자" });
   const [etfBrand, setEtfBrand] = useState<EtfBrand>("전체");
-  const [compareItems, setCompareItems] = useState<any[]>([]);
+  const [compareItems, setCompareItems] = useState<any[]>([
+    { ticker: "360750.KS", name: "TIGER 미국S&P500" },
+    { ticker: "069500.KS", name: "KODEX 200" },
+  ]);
 
   const handleSearch = async (val: string) => {
     setQuery(val);
@@ -175,7 +178,21 @@ export default function MarketTab({ indices, macro }: MarketTabProps) {
 
   const fetchQuote = async (ticker: string, name: string) => {
     const data = await api.getQuote(ticker);
-    setQuote({ ...data, name });
+    setQuote({ ...(data || {}), ticker, name });
+    setResults([]);
+  };
+
+  const handleDirectTickerSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const raw = query.trim();
+    if (!raw) return;
+    if (results.length > 0) {
+      await fetchQuote(results[0].ticker, results[0].name);
+      return;
+    }
+    const upper = raw.toUpperCase();
+    const tk = /^\d{6}$/.test(upper) ? `${upper}.KS` : upper;
+    await fetchQuote(tk, upper);
   };
 
   const toggleCompareEtf = async (item: any) => {
@@ -184,9 +201,7 @@ export default function MarketTab({ indices, macro }: MarketTabProps) {
       setCompareItems((prev) => prev.filter((x) => x.ticker !== item.ticker));
       return;
     }
-    const q = await api.getQuote(item.ticker);
-    const enriched = { ...item, price: q?.price || 0, change_pct: q?.change_pct || 0, currency: q?.currency || (item.market === "US" ? "USD" : "KRW") };
-    setCompareItems((prev) => [...prev.slice(-1), enriched]);
+    setCompareItems((prev) => [...prev.slice(-5), { ticker: item.ticker, name: item.name }]);
   };
 
   const activeMap = macro?.macro_map?.[selectedIndex] || macro?.macro_map?.sp500 || null;
@@ -1018,22 +1033,47 @@ export default function MarketTab({ indices, macro }: MarketTabProps) {
               </div>
             )}
 
-            <div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-100">
-              <h2 className="text-sm font-bold text-slate-900 mb-2">
-                국내 · 미국 주식/ETF 시세 조회
+            <div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-2.5">
+              <h2 className="text-sm font-bold text-slate-900">
+                국내 · 미국 주식/ETF 실시간 검색 &amp; 차트
               </h2>
-              <div className="relative">
+              <form onSubmit={handleDirectTickerSubmit} className="relative">
                 <Search className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
                 <input
                   value={query}
                   onChange={(e) => handleSearch(e.target.value)}
-                  placeholder="종목명 또는 티커 검색 (예: 삼성전자, NVDA, TIGER)"
+                  placeholder="종목명 또는 티커 입력 후 Enter (예: 삼성전자, 005930, NVDA)"
                   className="w-full border border-slate-200 rounded-xl pl-9 pr-3 py-2.5 text-sm"
                 />
+              </form>
+
+              {/* 빠른 종목 칩 */}
+              <div className="flex gap-1.5 overflow-x-auto no-scrollbar">
+                {[
+                  { ticker: "005930.KS", name: "삼성전자" },
+                  { ticker: "000660.KS", name: "SK하이닉스" },
+                  { ticker: "NVDA", name: "엔비디아" },
+                  { ticker: "AAPL", name: "애플" },
+                  { ticker: "TSLA", name: "테슬라" },
+                  { ticker: "360750.KS", name: "TIGER 미국S&P500" },
+                ].map((chip) => (
+                  <button
+                    key={chip.ticker}
+                    type="button"
+                    onClick={() => fetchQuote(chip.ticker, chip.name)}
+                    className={`px-2.5 py-1 rounded-full text-[11px] font-bold shrink-0 border transition ${
+                      quote?.ticker === chip.ticker
+                        ? "bg-[#102C6B] text-white border-[#102C6B]"
+                        : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"
+                    }`}
+                  >
+                    {chip.name}
+                  </button>
+                ))}
               </div>
 
               {results.length > 0 && (
-                <div className="mt-2 divide-y divide-slate-100 border border-slate-100 rounded-xl max-h-48 overflow-y-auto">
+                <div className="divide-y divide-slate-100 border border-slate-100 rounded-xl max-h-48 overflow-y-auto">
                   {results.map((r) => (
                     <button
                       key={r.ticker}
@@ -1048,26 +1088,17 @@ export default function MarketTab({ indices, macro }: MarketTabProps) {
                   ))}
                 </div>
               )}
-
-              {quote && (
-                <div className="mt-3 p-3.5 rounded-xl bg-[#F2F5FA] flex items-center justify-between">
-                  <div>
-                    <div className="text-sm font-bold text-slate-900">{quote.name}</div>
-                    <div className="text-xs text-slate-500">{quote.ticker}</div>
-                  </div>
-                  <div className="text-right">
-                    <div className="text-base font-extrabold text-slate-900">
-                      {quote.currency === "USD"
-                        ? `$${quote.price.toLocaleString()}`
-                        : `${Math.round(quote.price).toLocaleString()}원`}
-                    </div>
-                    <div className={`text-xs font-bold ${trendColor(quote.change_pct)}`}>
-                      {formatPct(quote.change_pct)}
-                    </div>
-                  </div>
-                </div>
-              )}
             </div>
+
+            {quote?.ticker && (
+              <StockChartCard
+                ticker={quote.ticker}
+                name={quote.name || quote.ticker}
+                initialPrice={quote.price}
+                initialChangePct={quote.change_pct}
+                initialCurrency={quote.currency}
+              />
+            )}
 
             <div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-100">
               <h2 className="text-sm font-bold text-slate-900 mb-2">주요 글로벌 지수 · 환율</h2>
@@ -1097,8 +1128,8 @@ export default function MarketTab({ indices, macro }: MarketTabProps) {
         {category === "etf" && (
           <div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-3">
             <div className="flex items-center justify-between">
-              <h2 className="text-sm font-bold text-slate-900">국내 · 미국 ETF 조회 및 비교</h2>
-              <span className="text-[11px] text-slate-400">최대 2종목 비교 가능</span>
+              <h2 className="text-sm font-bold text-slate-900">국내 · 미국 ETF 수익률 비교 &amp; 차트</h2>
+              <span className="text-[11px] text-slate-400">최대 6종목 겹쳐 보기</span>
             </div>
 
             {/* 운용사 / 시장 필터 */}
@@ -1118,40 +1149,12 @@ export default function MarketTab({ indices, macro }: MarketTabProps) {
               ))}
             </div>
 
-            {/* 2종목 나란히 비교 카드 */}
+            {/* 다중 ETF 수익률 곡선 겹쳐 보기 */}
             {compareItems.length > 0 && (
-              <div className="bg-[#F2F5FA] rounded-2xl p-3 space-y-2">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-1.5 text-xs font-extrabold text-[#102C6B]">
-                    <Scale className="w-3.5 h-3.5" />
-                    <span>ETF 비교 ({compareItems.length}/2)</span>
-                  </div>
-                  <button
-                    onClick={() => setCompareItems([])}
-                    className="text-[11px] text-slate-500 hover:text-slate-800"
-                  >
-                    초기화
-                  </button>
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  {compareItems.map((c) => (
-                    <div key={c.ticker} className="bg-white rounded-xl p-2.5 border border-slate-200/80">
-                      <div className="text-xs font-extrabold text-slate-900 truncate">{c.name}</div>
-                      <div className="text-[10px] text-slate-400 mt-0.5">
-                        {c.ticker} · {c.sector}
-                      </div>
-                      <div className="text-sm font-black text-slate-900 mt-1.5">
-                        {c.currency === "USD"
-                          ? `$${c.price.toLocaleString()}`
-                          : `${Math.round(c.price).toLocaleString()}원`}
-                      </div>
-                      <div className={`text-xs font-bold ${trendColor(c.change_pct)}`}>
-                        {formatPct(c.change_pct)}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
+              <MultiReturnChart
+                items={compareItems}
+                onRemove={(tk) => setCompareItems((prev) => prev.filter((x) => x.ticker !== tk))}
+              />
             )}
 
             <div className="divide-y divide-slate-100">
@@ -1179,29 +1182,22 @@ export default function MarketTab({ indices, macro }: MarketTabProps) {
                           : "bg-slate-100 text-slate-600 hover:bg-blue-50 hover:text-[#2557D6]"
                       }`}
                     >
-                      {picked ? "비교 중" : "비교"}
+                      {picked ? "비교 중" : "+ 비교"}
                     </button>
                   </div>
                 );
               })}
             </div>
 
-            {quote && (
-              <div className="p-3.5 rounded-xl bg-[#F2F5FA] flex items-center justify-between">
-                <div>
-                  <div className="text-sm font-bold text-slate-900">{quote.name}</div>
-                  <div className="text-xs text-slate-500">{quote.ticker}</div>
-                </div>
-                <div className="text-right">
-                  <div className="text-base font-extrabold text-slate-900">
-                    {quote.currency === "USD"
-                      ? `$${quote.price.toLocaleString()}`
-                      : `${Math.round(quote.price).toLocaleString()}원`}
-                  </div>
-                  <div className={`text-xs font-bold ${trendColor(quote.change_pct)}`}>
-                    {formatPct(quote.change_pct)}
-                  </div>
-                </div>
+            {quote?.ticker && (
+              <div className="pt-2 border-t border-slate-100">
+                <StockChartCard
+                  ticker={quote.ticker}
+                  name={quote.name || quote.ticker}
+                  initialPrice={quote.price}
+                  initialChangePct={quote.change_pct}
+                  initialCurrency={quote.currency}
+                />
               </div>
             )}
           </div>

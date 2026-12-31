@@ -105,6 +105,28 @@ def fetch_naver(client: httpx.Client, ticker: str) -> Optional[Dict[str, Any]]:
         return None
 
 
+def fetch_yahoo_history_1y(client: httpx.Client, ticker: str) -> List[Dict[str, Any]]:
+    try:
+        url = f"https://query1.finance.yahoo.com/v8/finance/chart/{ticker}?range=1y&interval=1d"
+        res = client.get(url, headers=YAHOO_HEADERS)
+        if res.status_code != 200:
+            return []
+        data = res.json()
+        result = ((data.get("chart") or {}).get("result") or [None])[0]
+        if not result:
+            return []
+        ts_list = result.get("timestamp") or []
+        closes = (((result.get("indicators") or {}).get("quote") or [{}])[0].get("close") or [])
+        pts: List[Dict[str, Any]] = []
+        for ts, c in zip(ts_list, closes):
+            if isinstance(c, (int, float)) and c > 0:
+                d_str = datetime.fromtimestamp(ts, tz=timezone.utc).strftime("%Y-%m-%d")
+                pts.append({"d": d_str, "c": round(float(c), 2)})
+        return pts
+    except Exception:
+        return []
+
+
 def fetch_yahoo(client: httpx.Client, ticker: str) -> Optional[Dict[str, Any]]:
     try:
         url = f"https://query1.finance.yahoo.com/v8/finance/chart/{ticker}?range=5d&interval=1d"
@@ -205,6 +227,12 @@ def main() -> None:
                 q = fetch_yahoo(client, ticker)
             if q:
                 q["updated_at"] = now_kst.isoformat()
+                hist = fetch_yahoo_history_1y(client, ticker)
+                if hist:
+                    q["history"] = hist
+                    all_c = [p["c"] for p in hist]
+                    q["high52w"] = max(all_c)
+                    q["low52w"] = min(all_c)
                 quotes[ticker] = q
                 fname = _safe_filename(ticker) + ".json"
                 (CLOSE_DIR / fname).write_text(

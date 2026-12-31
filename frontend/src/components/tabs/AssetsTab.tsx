@@ -18,6 +18,7 @@ import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, BarChart, Bar, XAxis
 import { formatKRW, formatPrice, formatPct, trendColor } from "@/lib/format";
 import { api } from "@/lib/api";
 import { evaluatePensionRules } from "@/lib/pension-rules";
+import { MultiReturnChart } from "@/components/StockChartCard";
 
 interface AssetsTabProps {
   summary: any;
@@ -796,6 +797,22 @@ export default function AssetsTab({
               </div>
             );
           })()}
+
+          {/* 보유 상위 종목 최근 가격 흐름 곡선 */}
+          {mergedHoldings.length > 0 && (
+            <div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-2">
+              <div className="flex items-center justify-between">
+                <h2 className="text-sm font-bold text-slate-900">보유 핵심 종목 최근 가격 흐름</h2>
+                <span className="text-[10.5px] text-slate-400">상위 {Math.min(5, mergedHoldings.length)}종목 · 기간별</span>
+              </div>
+              <MultiReturnChart
+                items={mergedHoldings.slice(0, 5).map((h: any) => ({
+                  ticker: h.ticker,
+                  name: h.name,
+                }))}
+              />
+            </div>
+          )}
 
           {/* 계좌별 수익률 성과 비교 (참고용) */}
           {accounts.length > 0 && (

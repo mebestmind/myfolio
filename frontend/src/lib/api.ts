@@ -571,8 +571,73 @@ export const api = {
   },
 
   async getQuote(ticker: string) {
-    const quotes = await fetchQuotesBatch([ticker.toUpperCase()], true);
-    return quotes[ticker.toUpperCase()];
+    const t = ticker.trim().toUpperCase();
+    const norm = /^\d{6}$/.test(t) ? `${t}.KS` : t;
+    const quotes = await fetchQuotesBatch([norm], true);
+    return quotes[norm];
+  },
+
+  async getStockChart(
+    ticker: string,
+    range: "1mo" | "3mo" | "6mo" | "1y" | "3y" = "1y",
+    interval: "1d" | "1wk" | "1mo" = "1d"
+  ) {
+    const raw = ticker.trim().toUpperCase();
+    const norm = /^\d{6}$/.test(raw) ? `${raw}.KS` : raw;
+
+    // 1. 실시간 Cloudflare Pages Function API 우선 시도
+    if (typeof window !== "undefined") {
+      try {
+        const res = await fetch(
+          `/api/quote?chart=1&ticker=${encodeURIComponent(norm)}&range=${range}&interval=${interval}`
+        );
+        if (res.ok) {
+          const json = await res.json();
+          if (json && Array.isArray(json.points) && json.points.length >= 2) {
+            return json;
+          }
+        }
+      } catch {
+        // 정적 캐시 폴백
+      }
+
+      // 2. 사전 빌드 정적 분할 종가 캐시(/data/close/<TICKER>.json) 폴백
+      try {
+        const safe = norm.replace(/[^A-Za-z0-9._=-]/g, "_");
+        const r = await fetch(`/data/close/${encodeURIComponent(safe)}.json`);
+        if (r.ok) {
+          const q = await r.json();
+          let pts: { d: string; c: number }[] = Array.isArray(q.history) ? q.history : [];
+          if (pts.length >= 2) {
+            const cutDays =
+              range === "1mo" ? 22 : range === "3mo" ? 65 : range === "6mo" ? 130 : pts.length;
+            pts = pts.slice(-cutDays);
+            if (interval === "1wk") {
+              pts = pts.filter((_, i) => i % 5 === 0 || i === pts.length - 1);
+            } else if (interval === "1mo") {
+              const byYm: Record<string, { d: string; c: number }> = {};
+              pts.forEach((p) => {
+                byYm[p.d.slice(0, 7)] = p;
+              });
+              pts = Object.values(byYm);
+            }
+            return {
+              ticker: norm,
+              price: q.price,
+              change_pct: q.change_pct,
+              currency: q.currency || (norm.endsWith(".KS") || norm.endsWith(".KQ") ? "KRW" : "USD"),
+              high52w: q.high52w,
+              low52w: q.low52w,
+              live: false,
+              points: pts,
+            };
+          }
+        }
+      } catch {
+        // 무시
+      }
+    }
+    return { ticker: norm, points: [], live: false };
   },
 
   async getMacroSummary() {
