@@ -162,6 +162,29 @@ export default function StrategyTargetModal({
                   className="w-full border border-slate-200 rounded-xl pl-9 pr-3 py-2.5 text-sm"
                 />
               </div>
+              {searchQ.trim() && searchResults.length === 0 && (
+                <div className="mt-1.5 rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 text-[11px] text-slate-600 flex items-center justify-between gap-2">
+                  <span>목록에 없는 종목은 아래 티커·종목명에 직접 입력해 추가할 수 있어요.</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const raw = searchQ.trim();
+                      if (/^\d{6}$/.test(raw)) {
+                        setTicker(`${raw}.KS`);
+                        setMarket("KR");
+                      } else if (/^[A-Za-z.-]{1,8}$/.test(raw)) {
+                        setTicker(raw.toUpperCase());
+                        setMarket("US");
+                      } else {
+                        setName(raw);
+                      }
+                    }}
+                    className="shrink-0 px-2 py-1 rounded-lg bg-[#2557D6] text-white font-bold text-[10.5px]"
+                  >
+                    아래에 채우기
+                  </button>
+                </div>
+              )}
               {searchResults.length > 0 && (
                 <div className="mt-1 border border-slate-200 rounded-xl bg-white max-h-36 overflow-y-auto divide-y divide-slate-100 shadow">
                   {searchResults.map((r) => (

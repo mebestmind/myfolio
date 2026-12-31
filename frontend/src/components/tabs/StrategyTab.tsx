@@ -620,7 +620,7 @@ export default function StrategyTab({ strategies, summary, onReload }: StrategyT
         {/* 공통 목표 구성 카드 */}
         {activePort && (
           <div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-100">
-            <div className="flex items-center justify-between mb-3">
+            <div className="flex items-start justify-between gap-2 mb-3">
               <div>
                 <div className="flex items-center gap-2">
                   <h2 className="text-sm font-bold text-slate-900">{activePort.name} 구성 종목</h2>
@@ -636,6 +636,13 @@ export default function StrategyTab({ strategies, summary, onReload }: StrategyT
                 </div>
                 <p className="text-[11px] text-slate-500 mt-0.5">{activePort.description}</p>
               </div>
+              <button
+                type="button"
+                onClick={openAdd}
+                className="flex items-center gap-1 text-xs font-bold px-2.5 py-1.5 rounded-xl bg-blue-50 text-[#2557D6] hover:bg-blue-100 shrink-0"
+              >
+                <Plus className="w-3.5 h-3.5" /> 종목 추가
+              </button>
             </div>
 
             {activePort.targets?.length > 0 && (
