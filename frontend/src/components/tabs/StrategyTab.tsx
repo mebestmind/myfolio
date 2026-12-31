@@ -494,12 +494,15 @@ export default function StrategyTab({ strategies, summary, onReload }: StrategyT
             </div>
           </div>
         )}
-        {/* 장기성장 성향 히어로 + 성과 추이 (포트 vs 코스피 · 나스닥) + 리밸런싱 규칙 */}
+        {/* 장기성장 성향 히어로 + 성과 추이 (내 실제 보유 자산 / 전략 목표 vs 코스피·나스닥) */}
         {activeKind === "GROWTH" && activePort && (
           <StrategyPerformanceCard
             targets={activePort.targets || []}
+            actualHoldings={summary?.portfolio_analysis?.holdings || []}
+            usdKrw={summary?.usd_krw || 1335}
             riskTier={riskTier}
             onChangeRiskTier={setRiskTier}
+            defaultBasis="actual"
           />
         )}
 

@@ -19,6 +19,7 @@ import { formatKRW, formatPrice, formatPct, trendColor } from "@/lib/format";
 import { api } from "@/lib/api";
 import { evaluatePensionRules } from "@/lib/pension-rules";
 import { MultiReturnChart } from "@/components/StockChartCard";
+import StrategyPerformanceCard from "@/components/StrategyPerformanceCard";
 
 interface AssetsTabProps {
   summary: any;
@@ -797,6 +798,18 @@ export default function AssetsTab({
               </div>
             );
           })()}
+
+          {/* 내 실제 보유 자산 통합 성과 추이 (vs 코스피 · 나스닥) */}
+          {mergedHoldings.length > 0 && (
+            <StrategyPerformanceCard
+              actualHoldings={mergedHoldings}
+              usdKrw={summary.usd_krw || 1335}
+              showTierHeader={false}
+              showRules={false}
+              defaultBasis="actual"
+              title="내 보유 자산 성과 추이 (vs 코스피 · 나스닥)"
+            />
+          )}
 
           {/* 보유 상위 종목 최근 가격 흐름 곡선 */}
           {mergedHoldings.length > 0 && (
