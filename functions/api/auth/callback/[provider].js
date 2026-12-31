@@ -60,7 +60,12 @@ export async function onRequestGet(context) {
         body: form.toString(),
       });
       const tok = await tokRes.json();
-      if (!tok?.access_token) return redirectWithError(origin, "token_failed", { provider });
+      if (!tok?.access_token) {
+        return redirectWithError(origin, "token_failed", {
+          provider,
+          detail: String(tok?.error_code || tok?.error || ""),
+        });
+      }
 
       const meRes = await fetch("https://kapi.kakao.com/v2/user/me", {
         headers: { Authorization: `Bearer ${tok.access_token}` },
@@ -88,7 +93,12 @@ export async function onRequestGet(context) {
         body: form.toString(),
       });
       const tok = await tokRes.json();
-      if (!tok?.access_token) return redirectWithError(origin, "token_failed", { provider });
+      if (!tok?.access_token) {
+        return redirectWithError(origin, "token_failed", {
+          provider,
+          detail: String(tok?.error_code || tok?.error || ""),
+        });
+      }
 
       const meRes = await fetch("https://openidconnect.googleapis.com/v1/userinfo", {
         headers: { Authorization: `Bearer ${tok.access_token}` },
