@@ -33,5 +33,4 @@ backend/data/*.db-*
 images/
 build/
 coverage/
-.env*
 *.zip
