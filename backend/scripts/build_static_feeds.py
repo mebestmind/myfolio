@@ -143,7 +143,12 @@ def fetch_yahoo(client: httpx.Client, ticker: str) -> Optional[Dict[str, Any]]:
             if isinstance(v, (int, float))
         ]
         price = meta.get("regularMarketPrice") or (closes[-1] if closes else 0)
-        prev = meta.get("chartPreviousClose") or meta.get("previousClose") or (closes[-2] if len(closes) >= 2 else price)
+        prev = (
+            meta.get("previousClose")
+            or (closes[-2] if len(closes) >= 2 else None)
+            or meta.get("chartPreviousClose")
+            or price
+        )
         if not price or price <= 0:
             return None
         pct = ((price - prev) / prev * 100.0) if prev and prev > 0 else 0.0

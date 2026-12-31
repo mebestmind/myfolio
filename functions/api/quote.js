@@ -75,9 +75,10 @@ async function fetchYahoo(ticker) {
     );
     const price = meta?.regularMarketPrice ?? (closes?.length ? closes[closes.length - 1] : 0);
     const prev =
+      (meta?.previousClose > 0 ? meta.previousClose : null) ??
+      (closes?.length >= 2 ? closes[closes.length - 2] : null) ??
       meta?.chartPreviousClose ??
-      meta?.previousClose ??
-      (closes?.length >= 2 ? closes[closes.length - 2] : price);
+      price;
 
     if (!price || price <= 0) return null;
     const pct = prev > 0 ? ((price - prev) / prev) * 100 : 0;
@@ -144,9 +145,10 @@ async function fetchYahooChart(ticker, range = "1y", interval = "1d") {
       if (points.length === 0) return null;
       const last = points[points.length - 1].c;
       const prev =
+        (meta.previousClose > 0 ? meta.previousClose : null) ??
+        (safeRange !== "1d" && points.length >= 2 ? points[points.length - 2].c : null) ??
         meta.chartPreviousClose ??
-        meta.previousClose ??
-        (points.length >= 2 ? points[points.length - 2].c : last);
+        last;
       const pct = prev > 0 ? ((last - prev) / prev) * 100 : 0;
       const currency =
         tk.endsWith(".KS") || tk.endsWith(".KQ") || tk === "KRW=X" ? "KRW" : "USD";
