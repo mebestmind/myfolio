@@ -44,7 +44,7 @@ async function hmacSign(secret, data) {
 }
 
 export function getSessionSecret(env) {
-  return String(env?.AUTH_SESSION_SECRET || "").trim();
+  return String(env?.AUTH_SESSION_SECRET || env?.SESSION_SECRET || "").trim();
 }
 
 export async function createSessionToken(env, user) {
