@@ -570,6 +570,31 @@ export const api = {
     };
   },
 
+  async searchEtfs(q: string, brand = "") {
+    if (typeof window === "undefined") return { total: 0, matched: 0, items: [] };
+    try {
+      const qs = new URLSearchParams();
+      if (q.trim()) qs.set("q", q.trim());
+      if (brand && brand !== "전체" && brand !== "미국 ETF") qs.set("brand", brand);
+      const res = await fetch(`/api/etf?${qs.toString()}`);
+      if (res.ok) return await res.json();
+    } catch {
+      // 폴백
+    }
+    return { total: 0, matched: 0, items: [] };
+  },
+
+  async getEtfDetail(code: string) {
+    if (typeof window === "undefined") return null;
+    try {
+      const res = await fetch(`/api/etf?code=${encodeURIComponent(code)}`);
+      if (res.ok) return await res.json();
+    } catch {
+      // 무시
+    }
+    return null;
+  },
+
   async getQuote(ticker: string) {
     const t = ticker.trim().toUpperCase();
     const norm = /^\d{6}$/.test(t) ? `${t}.KS` : t;

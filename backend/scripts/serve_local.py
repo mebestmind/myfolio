@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import re
+import time
 from datetime import datetime, timezone
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -171,6 +172,101 @@ def _fetch_yahoo_chart(client: httpx.Client, ticker: str, rng: str, iv: str):
     return try_one(t)
 
 
+_ETF_LIST_CACHE = {"ts": 0.0, "items": []}
+
+
+def _get_all_kr_etfs(client: httpx.Client):
+    now = time.time()
+    if _ETF_LIST_CACHE["items"] and now - _ETF_LIST_CACHE["ts"] < 300:
+        return _ETF_LIST_CACHE["items"]
+    try:
+        res = client.get(
+            "https://finance.naver.com/api/sise/etfItemList.nhn?etfType=0&targetColumn=market_sum&sortOrder=desc",
+            headers=NAVER_HEADERS,
+        )
+        if res.status_code != 200:
+            return _ETF_LIST_CACHE["items"]
+        raw = (res.json().get("result") or {}).get("etfItemList") or []
+        mapped = [
+            {
+                "code": str(it.get("itemcode") or ""),
+                "ticker": f"{it.get('itemcode')}.KS",
+                "name": str(it.get("itemname") or ""),
+                "price": float(it.get("nowVal") or 0),
+                "change_pct": float(it.get("changeRate") or 0),
+                "nav": float(it.get("nav") or 0),
+                "return_3m": float(it["threeMonthEarnRate"]) if it.get("threeMonthEarnRate") is not None else None,
+                "market_sum_eok": float(it.get("marketSum") or 0),
+                "volume": int(it.get("quant") or 0),
+            }
+            for it in raw
+        ]
+        if mapped:
+            _ETF_LIST_CACHE["ts"] = now
+            _ETF_LIST_CACHE["items"] = mapped
+        return mapped
+    except Exception:
+        return _ETF_LIST_CACHE["items"]
+
+
+def _get_etf_detail(client: httpx.Client, code: str):
+    clean = re.sub(r"\.(KS|KQ)$", "", code.strip(), flags=re.I).upper()
+    if not re.fullmatch(r"[0-9A-Z]{6}", clean):
+        return None
+    try:
+        r_a = client.get(f"https://m.stock.naver.com/api/stock/{clean}/etfAnalysis", headers=NAVER_HEADERS)
+        if r_a.status_code != 200:
+            return None
+        a = r_a.json()
+        r_b = client.get(f"https://m.stock.naver.com/api/stock/{clean}/basic", headers=NAVER_HEADERS)
+        b = r_b.json() if r_b.status_code == 200 else {}
+        pct = _parse_num(b.get("fluctuationsRatio"))
+        cmp_code = str((b.get("compareToPreviousPrice") or {}).get("code", ""))
+        if cmp_code in ("4", "5") and pct > 0:
+            pct = -pct
+        holdings = [
+            {
+                "seq": h.get("seq"),
+                "code": h.get("itemCode") or "",
+                "name": h.get("itemName") or "",
+                "weight": str(h.get("etfWeight")) if h.get("etfWeight") not in (None, "", "-") else "",
+                "shares": str(h.get("stockCount")) if h.get("stockCount") not in (None, "", "-") else "",
+            }
+            for h in (a.get("etfTop10MajorConstituentAssets") or [])
+        ]
+        sectors = [
+            {"name": s.get("name") or s.get("sectorName") or "", "weight": float(s.get("weight") or s.get("ratio") or 0)}
+            for s in (a.get("sectorPortfolioList") or [])[:6]
+        ]
+        returns = [
+            {"label": r.get("period") or r.get("name") or r.get("key") or "", "value": r.get("value") if r.get("value") is not None else r.get("returnRate")}
+            for r in (a.get("returnPerformanceList") or [])
+        ]
+        summary = re.sub(r"<[^>]+>", "", re.sub(r"<br\s*/?>", "\n", str(a.get("etfSummary") or ""), flags=re.I)).strip()
+        return {
+            "code": clean,
+            "ticker": f"{clean}.KS",
+            "name": a.get("itemName") or b.get("stockName") or clean,
+            "issuer": a.get("issuerName") or "",
+            "listed_date": a.get("listedDate") or "",
+            "base_index": a.get("etfBaseIndex") or "",
+            "summary": summary,
+            "price": _parse_num(b.get("closePrice")) or float(a.get("nav") or 0),
+            "change_pct": round(pct, 2),
+            "nav": float(a.get("nav") or 0),
+            "market_value": a.get("marketValue") or a.get("totalNav") or "",
+            "total_fee": float(a["totalFee"]) if a.get("totalFee") is not None else None,
+            "deviation_rate": f"{a.get('deviationSign') or ''}{a.get('deviationRate')}%" if a.get("deviationRate") is not None else "",
+            "chase_error_rate": a.get("chaseErrorRate"),
+            "dividend": a.get("dividend"),
+            "returns": returns,
+            "sectors": sectors,
+            "holdings": holdings,
+        }
+    except Exception:
+        return None
+
+
 class MyFolioHandler(SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=str(OUT_DIR), **kwargs)
@@ -186,6 +282,28 @@ class MyFolioHandler(SimpleHTTPRequestHandler):
 
     def do_GET(self):
         parsed = urlparse(self.path)
+        if parsed.path == "/api/etf":
+            qs = parse_qs(parsed.query)
+            code = qs.get("code", [""])[0].strip()
+            with httpx.Client(timeout=8.0, follow_redirects=True) as client:
+                if code:
+                    detail = _get_etf_detail(client, code)
+                    if not detail:
+                        self._send_json({"error": "ETF 정보를 찾을 수 없습니다."}, status=404)
+                    else:
+                        self._send_json(detail)
+                    return
+                q = qs.get("q", [""])[0].strip().lower()
+                brand = qs.get("brand", [""])[0].strip().upper()
+                all_etfs = _get_all_kr_etfs(client)
+                filtered = [
+                    it for it in all_etfs
+                    if (not brand or brand in ("전체", "ALL") or brand in it["name"].upper())
+                    and (not q or q in it["name"].lower() or q in it["code"].lower())
+                ]
+                self._send_json({"total": len(all_etfs), "matched": len(filtered), "items": filtered[:30]})
+            return
+
         if parsed.path == "/api/quote":
             qs = parse_qs(parsed.query)
             with httpx.Client(timeout=8.0, follow_redirects=True) as client:

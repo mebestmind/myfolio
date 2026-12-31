@@ -12,10 +12,10 @@ import {
   Newspaper,
 } from "lucide-react";
 import { api } from "@/lib/api";
-import { POPULAR_SYMBOLS } from "@/lib/store";
 import { formatPct, trendColor } from "@/lib/format";
 import MacroModelCharts from "@/components/MacroModelCharts";
-import { StockChartCard, MultiReturnChart } from "@/components/StockChartCard";
+import { StockChartCard } from "@/components/StockChartCard";
+import EtfInspector from "@/components/EtfInspector";
 
 interface MarketTabProps {
   indices: any[];
@@ -26,7 +26,6 @@ type TopCategory = "macro" | "stock" | "etf";
 type MacroSubTab = "overview" | "hot" | "calendar" | "fomc";
 type IndexKey = "sp500" | "nasdaq" | "nasdaq100";
 type FomcRange = "1Y" | "5Y" | "10Y";
-type EtfBrand = "전체" | "TIGER" | "KODEX" | "미국 ETF";
 
 const SIGMA_BUCKETS = [
   { idx: 0, label: "크게 쌈", range: "≤-2σ" },
@@ -160,15 +159,10 @@ export default function MarketTab({ indices, macro }: MarketTabProps) {
   const [calWindow, setCalWindow] = useState<"all" | "30d">("all");
   const [calImp, setCalImp] = useState<"all" | "high">("all");
 
-  // 종목/ETF 검색 & 비교
+  // 종목 검색
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<any[]>([]);
   const [quote, setQuote] = useState<any>({ ticker: "005930.KS", name: "삼성전자" });
-  const [etfBrand, setEtfBrand] = useState<EtfBrand>("전체");
-  const [compareItems, setCompareItems] = useState<any[]>([
-    { ticker: "360750.KS", name: "TIGER 미국S&P500" },
-    { ticker: "069500.KS", name: "KODEX 200" },
-  ]);
 
   const handleSearch = async (val: string) => {
     setQuery(val);
@@ -195,15 +189,6 @@ export default function MarketTab({ indices, macro }: MarketTabProps) {
     await fetchQuote(tk, upper);
   };
 
-  const toggleCompareEtf = async (item: any) => {
-    const exists = compareItems.some((x) => x.ticker === item.ticker);
-    if (exists) {
-      setCompareItems((prev) => prev.filter((x) => x.ticker !== item.ticker));
-      return;
-    }
-    setCompareItems((prev) => [...prev.slice(-5), { ticker: item.ticker, name: item.name }]);
-  };
-
   const activeMap = macro?.macro_map?.[selectedIndex] || macro?.macro_map?.sp500 || null;
   const indicatorShocks = macro?.indicator_shocks || null;
   const marketShocks = macro?.market_shocks || null;
@@ -217,13 +202,6 @@ export default function MarketTab({ indices, macro }: MarketTabProps) {
       if (m && Number(m[1]) > 30) return false;
     }
     return true;
-  });
-
-  const allEtfs = POPULAR_SYMBOLS.filter((s) => s.asset_type === "ETF");
-  const filteredEtfs = allEtfs.filter((item) => {
-    if (etfBrand === "전체") return true;
-    if (etfBrand === "미국 ETF") return item.market === "US";
-    return item.name.toUpperCase().includes(etfBrand);
   });
 
   return (
@@ -1125,83 +1103,7 @@ export default function MarketTab({ indices, macro }: MarketTabProps) {
         )}
 
         {/* ================= ETF ================= */}
-        {category === "etf" && (
-          <div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-3">
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-bold text-slate-900">국내 · 미국 ETF 수익률 비교 &amp; 차트</h2>
-              <span className="text-[11px] text-slate-400">최대 6종목 겹쳐 보기</span>
-            </div>
-
-            {/* 운용사 / 시장 필터 */}
-            <div className="flex gap-1.5 overflow-x-auto no-scrollbar">
-              {(["전체", "TIGER", "KODEX", "미국 ETF"] as EtfBrand[]).map((b) => (
-                <button
-                  key={b}
-                  onClick={() => setEtfBrand(b)}
-                  className={`px-3 py-1 rounded-full text-xs font-bold shrink-0 transition ${
-                    etfBrand === b
-                      ? "bg-[#102C6B] text-white"
-                      : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-                  }`}
-                >
-                  {b}
-                </button>
-              ))}
-            </div>
-
-            {/* 다중 ETF 수익률 곡선 겹쳐 보기 */}
-            {compareItems.length > 0 && (
-              <MultiReturnChart
-                items={compareItems}
-                onRemove={(tk) => setCompareItems((prev) => prev.filter((x) => x.ticker !== tk))}
-              />
-            )}
-
-            <div className="divide-y divide-slate-100">
-              {filteredEtfs.map((item) => {
-                const picked = compareItems.some((x) => x.ticker === item.ticker);
-                return (
-                  <div
-                    key={item.ticker}
-                    className="py-2.5 flex items-center justify-between gap-2 text-xs"
-                  >
-                    <button
-                      onClick={() => fetchQuote(item.ticker, item.name)}
-                      className="text-left min-w-0 flex-1"
-                    >
-                      <div className="font-bold text-slate-900 truncate">{item.name}</div>
-                      <div className="text-[11px] text-slate-400">
-                        {item.ticker} · {item.market === "US" ? "미국" : "국내"} · {item.sector}
-                      </div>
-                    </button>
-                    <button
-                      onClick={() => toggleCompareEtf(item)}
-                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold shrink-0 transition ${
-                        picked
-                          ? "bg-[#2557D6] text-white"
-                          : "bg-slate-100 text-slate-600 hover:bg-blue-50 hover:text-[#2557D6]"
-                      }`}
-                    >
-                      {picked ? "비교 중" : "+ 비교"}
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
-
-            {quote?.ticker && (
-              <div className="pt-2 border-t border-slate-100">
-                <StockChartCard
-                  ticker={quote.ticker}
-                  name={quote.name || quote.ticker}
-                  initialPrice={quote.price}
-                  initialChangePct={quote.change_pct}
-                  initialCurrency={quote.currency}
-                />
-              </div>
-            )}
-          </div>
-        )}
+        {category === "etf" && <EtfInspector />}
       </div>
     </div>
   );
