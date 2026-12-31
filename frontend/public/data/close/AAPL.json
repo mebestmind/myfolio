@@ -1,12 +1,12 @@
 {
   "ticker": "AAPL",
   "price": 339.98,
-  "prev_close": 341.54,
-  "change_pct": -0.46,
+  "prev_close": 343.4,
+  "change_pct": -1.0,
   "currency": "USD",
   "live": true,
   "source": "yahoo",
-  "updated_at": "2026-12-31T11:46:11.551749+09:00",
+  "updated_at": "2026-12-31T12:49:14.053863+09:00",
   "history": [
     {
       "d": "2025-12-31",

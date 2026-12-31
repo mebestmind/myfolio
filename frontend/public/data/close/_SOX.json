@@ -1,12 +1,12 @@
 {
   "ticker": "^SOX",
   "price": 9491.35,
-  "prev_close": 9662.64,
-  "change_pct": -1.77,
+  "prev_close": 9634.8,
+  "change_pct": -1.49,
   "currency": "USD",
   "live": true,
   "source": "yahoo",
-  "updated_at": "2026-12-31T11:46:11.551749+09:00",
+  "updated_at": "2026-12-31T12:49:14.053863+09:00",
   "history": [
     {
       "d": "2025-12-31",

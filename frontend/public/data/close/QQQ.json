@@ -1,12 +1,12 @@
 {
   "ticker": "QQQ",
   "price": 669.63,
-  "prev_close": 669.19,
-  "change_pct": 0.07,
+  "prev_close": 674.72,
+  "change_pct": -0.75,
   "currency": "USD",
   "live": true,
   "source": "yahoo",
-  "updated_at": "2026-12-31T11:46:11.551749+09:00",
+  "updated_at": "2026-12-31T12:49:14.053863+09:00",
   "history": [
     {
       "d": "2025-12-31",
