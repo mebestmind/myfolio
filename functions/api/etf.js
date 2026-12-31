@@ -18,7 +18,14 @@ async function getAllKoreanEtfs() {
     "https://finance.naver.com/api/sise/etfItemList.nhn?etfType=0&targetColumn=market_sum&sortOrder=desc";
   const res = await fetch(url, { headers: NAVER_HEADERS });
   if (!res.ok) return etfListCache.items;
-  const json = await res.json();
+  const buf = await res.arrayBuffer();
+  let text = "";
+  try {
+    text = new TextDecoder("euc-kr").decode(buf);
+  } catch {
+    text = new TextDecoder("utf-8").decode(buf);
+  }
+  const json = JSON.parse(text);
   const list = json?.result?.etfItemList || [];
   const mapped = list.map((it) => ({
     code: String(it.itemcode || ""),

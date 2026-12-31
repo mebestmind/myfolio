@@ -186,7 +186,8 @@ def _get_all_kr_etfs(client: httpx.Client):
         )
         if res.status_code != 200:
             return _ETF_LIST_CACHE["items"]
-        raw = (res.json().get("result") or {}).get("etfItemList") or []
+        text = res.content.decode("euc-kr", errors="replace")
+        raw = (json.loads(text).get("result") or {}).get("etfItemList") or []
         mapped = [
             {
                 "code": str(it.get("itemcode") or ""),
