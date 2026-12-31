@@ -88,13 +88,21 @@ export default function StrategyTargetModal({
     }
   };
 
-  const selectSymbol = (item: any) => {
+  const selectSymbol = async (item: any) => {
     setTicker(item.ticker);
     setName(item.name);
     setMarket(item.market);
     if (!editingTarget) setGroupName(item.sector || groupName);
     setSearchQ(item.name);
     setSearchResults([]);
+    try {
+      const q = await api.getQuote(item.ticker);
+      if (q && q.price > 0) {
+        setEntryPrice(String(q.price));
+      }
+    } catch {
+      // 무시
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -234,14 +242,14 @@ export default function StrategyTargetModal({
           <div className="grid grid-cols-2 gap-2">
             <div>
               <label className="block text-xs font-semibold text-slate-600 mb-1">
-                기준가 ({market === "US" ? "$" : "원"})
+                기준가 ({market === "US" ? "$" : "원"}) · 자동입력
               </label>
               <input
                 type="number"
                 step="any"
                 value={entryPrice}
                 onChange={(e) => setEntryPrice(e.target.value)}
-                placeholder="0 입력 시 현재가 기준"
+                placeholder="종목 선택 시 현재가 자동 입력"
                 className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs"
               />
             </div>

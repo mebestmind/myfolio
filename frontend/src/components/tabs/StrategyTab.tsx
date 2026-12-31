@@ -13,6 +13,8 @@ import {
   ChevronLeft,
   History,
   AlertTriangle,
+  Scale,
+  ListPlus,
 } from "lucide-react";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from "recharts";
 import { api } from "@/lib/api";
@@ -22,6 +24,7 @@ import { MultiReturnChart } from "@/components/StockChartCard";
 
 interface StrategyTabProps {
   strategies: any[];
+  summary?: any;
   onReload: () => void;
 }
 
@@ -36,7 +39,7 @@ const RISK_TIERS: { key: RiskTier; label: string; equityScale: number; cashPct: 
 
 const STACK_COLORS = ["#16377E", "#2557D6", "#3B82F6", "#0D9488", "#6366F1", "#F59E0B", "#EC4899"];
 
-export default function StrategyTab({ strategies, onReload }: StrategyTabProps) {
+export default function StrategyTab({ strategies, summary, onReload }: StrategyTabProps) {
   const [activeKind, setActiveKind] = useState<StrategyKind | null>(null);
   const [riskTier, setRiskTier] = useState<RiskTier>("aggressive");
   const [pensionMode, setPensionMode] = useState<"IRP" | "PENSION_SAVING">("IRP");
@@ -44,6 +47,10 @@ export default function StrategyTab({ strategies, onReload }: StrategyTabProps) 
   const [divCalc, setDivCalc] = useState<any>(null);
   const [selectedMonth, setSelectedMonth] = useState<number>(1);
   const [history, setHistory] = useState<any[]>([]);
+  const [compareAccId, setCompareAccId] = useState<number | "ALL">("ALL");
+  const [bulkOpen, setBulkOpen] = useState(false);
+  const [bulkText, setBulkText] = useState("");
+  const [bulkSaving, setBulkSaving] = useState(false);
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editingTarget, setEditingTarget] = useState<any | null>(null);
@@ -104,6 +111,76 @@ export default function StrategyTab({ strategies, onReload }: StrategyTabProps) 
     await api.deleteStrategyTarget(target.id);
     onReload();
   };
+
+  const handleBulkApply = async () => {
+    if (!activePort || !bulkText.trim()) return;
+    const lines = bulkText
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean);
+    if (lines.length === 0) return;
+    setBulkSaving(true);
+    try {
+      for (const line of lines) {
+        const parts = line.split(/[,\t]/).map((s) => s.trim());
+        if (parts.length < 2) continue;
+        const rawTicker = parts[0].toUpperCase();
+        const ticker = /^\d{6}$/.test(rawTicker) ? `${rawTicker}.KS` : rawTicker;
+        const name = parts[1] || ticker;
+        const weight = Number(String(parts[2] || "10").replace(/%/g, "")) || 10;
+        const market = ticker.endsWith(".KS") || ticker.endsWith(".KQ") ? "KR" : "US";
+        let entryPrice = 0;
+        try {
+          const q = await api.getQuote(ticker);
+          if (q?.price > 0) entryPrice = q.price;
+        } catch {
+          // 무시
+        }
+        await api.createStrategyTarget(activePort.id, {
+          group_name: activeKind === "PENSION" ? "위험자산" : activeKind === "DIVIDEND" ? "월배당 ETF" : "핵심",
+          ticker,
+          name,
+          market,
+          target_weight: weight,
+          entry_price: entryPrice,
+          dividend_yield: activeKind === "DIVIDEND" ? 6 : 1,
+          dividend_months: activeKind === "DIVIDEND" ? "1,2,3,4,5,6,7,8,9,10,11,12" : "3,6,9,12",
+          thesis: "일괄 등록",
+        });
+      }
+      setBulkText("");
+      setBulkOpen(false);
+      onReload();
+    } finally {
+      setBulkSaving(false);
+    }
+  };
+
+  // 실제 보유 계좌 vs 전략 목표 리밸런싱 비교 계산
+  const accountsList = summary?.accounts || [];
+  const compareScope = (() => {
+    if (compareAccId === "ALL") {
+      const hs = summary?.portfolio_analysis?.holdings || [];
+      const totalVal = Number(summary?.portfolio_analysis?.total_value_krw || 0);
+      return {
+        label: "전체 계좌",
+        totalVal,
+        byTicker: Object.fromEntries(
+          hs.map((h: any) => [String(h.ticker || "").toUpperCase(), { value: h.total_value_krw || 0, name: h.name }])
+        ),
+      };
+    }
+    const acc = accountsList.find((a: any) => a.id === compareAccId);
+    const hs = acc?.holdings || [];
+    const totalVal = Number(acc?.stock_value_krw || 0);
+    return {
+      label: acc?.name || "선택 계좌",
+      totalVal,
+      byTicker: Object.fromEntries(
+        hs.map((h: any) => [String(h.ticker || "").toUpperCase(), { value: h.value_krw || 0, name: h.name }])
+      ),
+    };
+  })();
 
   // ================= 1. 허브 화면 (4개 전략 카드) =================
   if (!activeKind) {
@@ -369,15 +446,54 @@ export default function StrategyTab({ strategies, onReload }: StrategyTabProps) 
           <span>전체 전략</span>
         </button>
         <div className="text-sm font-extrabold">{activePort?.name || "전략 상세"}</div>
-        <button
-          onClick={openAdd}
-          className="flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-full bg-white/15 hover:bg-white/25"
-        >
-          <Plus className="w-3.5 h-3.5" /> 종목 추가
-        </button>
+        <div className="flex items-center gap-1.5">
+          <button
+            onClick={() => setBulkOpen((v) => !v)}
+            className="flex items-center gap-1 text-[11px] font-bold px-2 py-1 rounded-full bg-white/10 hover:bg-white/20"
+            title="텍스트로 여러 종목 한 번에 추가"
+          >
+            <ListPlus className="w-3.5 h-3.5" /> 일괄
+          </button>
+          <button
+            onClick={openAdd}
+            className="flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-full bg-white/15 hover:bg-white/25"
+          >
+            <Plus className="w-3.5 h-3.5" /> 추가
+          </button>
+        </div>
       </div>
 
       <div className="px-4 space-y-3">
+        {/* 빠른 일괄 입력 패널 */}
+        {bulkOpen && activePort && (
+          <div className="bg-white rounded-2xl p-4 shadow-sm border border-blue-100 space-y-2.5">
+            <div className="text-xs font-extrabold text-[#102C6B]">
+              종목 일괄 추가 (한 줄에 티커, 종목명, 목표비중%)
+            </div>
+            <textarea
+              value={bulkText}
+              onChange={(e) => setBulkText(e.target.value)}
+              rows={4}
+              placeholder={"005930.KS, 삼성전자, 15\n000660.KS, SK하이닉스, 20\nNVDA, 엔비디아, 25"}
+              className="w-full border border-slate-200 rounded-xl p-2.5 text-xs font-mono"
+            />
+            <div className="flex justify-end gap-2">
+              <button
+                onClick={() => setBulkOpen(false)}
+                className="px-3 py-1.5 text-xs font-semibold text-slate-500"
+              >
+                취소
+              </button>
+              <button
+                disabled={bulkSaving}
+                onClick={handleBulkApply}
+                className="px-4 py-1.5 rounded-lg bg-[#2557D6] text-white text-xs font-bold"
+              >
+                {bulkSaving ? "현재가 조회 및 반영 중..." : "일괄 반영"}
+              </button>
+            </div>
+          </div>
+        )}
         {/* 장기성장 성향 전환 + 벤치마크 비교 곡선 */}
         {activeKind === "GROWTH" && (
           <>
@@ -607,6 +723,111 @@ export default function StrategyTab({ strategies, onReload }: StrategyTabProps) 
                 })}
               </div>
             )}
+          </div>
+        )}
+
+        {/* 내 실제 보유 자산 vs 전략 목표 리밸런싱 비교 */}
+        {activePort && activePort.targets?.length > 0 && compareScope.totalVal > 0 && (
+          <div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5">
+                <Scale className="w-4 h-4 text-[#2557D6]" />
+                <h2 className="text-sm font-bold text-slate-900">내 보유 vs 목표 비중 리밸런싱</h2>
+              </div>
+              <span className="text-[11px] font-bold text-[#16377E]">
+                기준 {formatKRW(compareScope.totalVal, true)}
+              </span>
+            </div>
+
+            {/* 비교 대상 계좌 선택 */}
+            <div className="flex gap-1.5 overflow-x-auto no-scrollbar">
+              <button
+                onClick={() => setCompareAccId("ALL")}
+                className={`px-2.5 py-1 rounded-full text-[11px] font-bold shrink-0 transition ${
+                  compareAccId === "ALL"
+                    ? "bg-[#102C6B] text-white"
+                    : "bg-slate-100 text-slate-600"
+                }`}
+              >
+                전체 계좌
+              </button>
+              {accountsList.map((acc: any) => (
+                <button
+                  key={acc.id}
+                  onClick={() => setCompareAccId(acc.id)}
+                  className={`px-2.5 py-1 rounded-full text-[11px] font-bold shrink-0 transition ${
+                    compareAccId === acc.id
+                      ? "bg-[#102C6B] text-white"
+                      : "bg-slate-100 text-slate-600"
+                  }`}
+                >
+                  {acc.name}
+                </button>
+              ))}
+            </div>
+
+            <div className="divide-y divide-slate-100">
+              {activePort.targets.map((t: any) => {
+                const targetPct =
+                  activeKind === "GROWTH"
+                    ? Math.round(t.target_weight * activeRiskMeta.equityScale * 10) / 10
+                    : Number(t.target_weight || 0);
+                const held = compareScope.byTicker[String(t.ticker || "").toUpperCase()];
+                const actualVal = Number(held?.value || 0);
+                const actualPct =
+                  compareScope.totalVal > 0
+                    ? Math.round((actualVal / compareScope.totalVal) * 1000) / 10
+                    : 0;
+                const diffPct = Math.round((targetPct - actualPct) * 10) / 10;
+                const diffKrw = Math.round(compareScope.totalVal * (diffPct / 100));
+                const isBuy = diffKrw > 50_000;
+                const isSell = diffKrw < -50_000;
+
+                return (
+                  <div key={t.id} className="py-2.5 space-y-1.5">
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="font-bold text-slate-900 truncate">{t.name}</span>
+                      <span
+                        className={`text-[11px] font-extrabold shrink-0 ${
+                          isBuy
+                            ? "text-[#DC2626]"
+                            : isSell
+                            ? "text-[#2563EB]"
+                            : "text-emerald-600"
+                        }`}
+                      >
+                        {isBuy
+                          ? `+${formatKRW(diffKrw, true)} 매수`
+                          : isSell
+                          ? `-${formatKRW(Math.abs(diffKrw), true)} 매도`
+                          : "적정 비중"}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between text-[10.5px] text-slate-500">
+                      <span>
+                        목표 <b className="text-slate-800">{targetPct}%</b> · 현재{" "}
+                        <b className="text-slate-800">{actualPct}%</b> ({formatKRW(actualVal, true)})
+                      </span>
+                      <span className="font-bold">
+                        {diffPct >= 0 ? "+" : ""}
+                        {diffPct.toFixed(1)}%p
+                      </span>
+                    </div>
+                    <div className="relative w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                      <div
+                        className="h-full bg-[#2557D6]/80 rounded-full"
+                        style={{ width: `${Math.min(100, actualPct)}%` }}
+                      />
+                      <div
+                        className="absolute top-0 bottom-0 w-0.5 bg-slate-900"
+                        style={{ left: `${Math.min(100, targetPct)}%` }}
+                        title={`목표 ${targetPct}%`}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
           </div>
         )}
 

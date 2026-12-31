@@ -170,6 +170,7 @@ export default function AppPage() {
             {activeTab === "strategy" && (
               <StrategyTab
                 strategies={strategies}
+                summary={summary}
                 onReload={() => loadAll(false, selectedAccountId)}
               />
             )}
