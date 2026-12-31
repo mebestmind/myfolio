@@ -20,7 +20,7 @@ import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from 
 import { api } from "@/lib/api";
 import { formatKRW, formatPct, formatPrice, trendColor } from "@/lib/format";
 import StrategyTargetModal from "../modals/StrategyTargetModal";
-import { MultiReturnChart } from "@/components/StockChartCard";
+import StrategyPerformanceCard from "../StrategyPerformanceCard";
 
 interface StrategyTabProps {
   strategies: any[];
@@ -494,70 +494,13 @@ export default function StrategyTab({ strategies, summary, onReload }: StrategyT
             </div>
           </div>
         )}
-        {/* 장기성장 성향 전환 + 벤치마크 비교 곡선 */}
-        {activeKind === "GROWTH" && (
-          <>
-            <div className="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-100 space-y-2.5">
-              <div className="grid grid-cols-3 gap-1.5 bg-slate-100 p-1 rounded-xl">
-                {RISK_TIERS.map((rt) => (
-                  <button
-                    key={rt.key}
-                    onClick={() => setRiskTier(rt.key)}
-                    className={`py-1.5 text-xs font-bold rounded-lg transition ${
-                      riskTier === rt.key
-                        ? "bg-[#102C6B] text-white shadow-sm"
-                        : "text-slate-600 hover:text-slate-900"
-                    }`}
-                  >
-                    {rt.label}
-                  </button>
-                ))}
-              </div>
-              <div className="flex items-center justify-between text-xs px-1">
-                <span className="text-slate-500">
-                  주식 목표 <span className="font-bold text-slate-900">{Math.round(activeRiskMeta.equityScale * 100)}%</span>
-                  {activeRiskMeta.cashPct > 0 && (
-                    <>
-                      {" "}· 현금/채권 완충 <span className="font-bold text-emerald-700">{activeRiskMeta.cashPct}%</span>
-                    </>
-                  )}
-                </span>
-                <span
-                  className={`font-extrabold ${trendColor(
-                    riskTier === "aggressive"
-                      ? growthAggressiveRet
-                      : riskTier === "balanced"
-                      ? growthBalancedRet
-                      : growthConservativeRet
-                  )}`}
-                >
-                  {formatPct(
-                    riskTier === "aggressive"
-                      ? growthAggressiveRet
-                      : riskTier === "balanced"
-                      ? growthBalancedRet
-                      : growthConservativeRet
-                  )}
-                </span>
-              </div>
-            </div>
-
-            {activePort?.targets?.length > 0 && (
-              <div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-2">
-                <div className="flex items-center justify-between">
-                  <h2 className="text-sm font-bold text-slate-900">핵심 종목 vs 코스피 · 나스닥 추이</h2>
-                  <span className="text-[10.5px] text-slate-400">0% 정규화 비교</span>
-                </div>
-                <MultiReturnChart
-                  items={[
-                    ...activePort.targets.slice(0, 3).map((t: any) => ({ ticker: t.ticker, name: t.name })),
-                    { ticker: "^KS11", name: "코스피" },
-                    { ticker: "^IXIC", name: "나스닥" },
-                  ]}
-                />
-              </div>
-            )}
-          </>
+        {/* 장기성장 성향 히어로 + 성과 추이 (포트 vs 코스피 · 나스닥) + 리밸런싱 규칙 */}
+        {activeKind === "GROWTH" && activePort && (
+          <StrategyPerformanceCard
+            targets={activePort.targets || []}
+            riskTier={riskTier}
+            onChangeRiskTier={setRiskTier}
+          />
         )}
 
         {/* IRP / 연저펀 모드 전환 및 규정 게이지 */}
