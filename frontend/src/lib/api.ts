@@ -730,16 +730,47 @@ export const api = {
   },
 
   async parseOcr(file: File) {
+    let uploadFile: File | Blob = file;
+    // 모바일 고해상도 캡처(대용량 PNG/HEIC 등)를 브라우저에서 최대 1600px JPEG로 경량화
+    if (typeof window !== "undefined" && file.type.startsWith("image/") && file.size > 800_000) {
+      try {
+        const bitmap = await createImageBitmap(file);
+        const maxDim = 1600;
+        const scale = Math.min(1, maxDim / Math.max(bitmap.width, bitmap.height));
+        const w = Math.max(1, Math.round(bitmap.width * scale));
+        const h = Math.max(1, Math.round(bitmap.height * scale));
+        const canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext("2d");
+        if (ctx) {
+          ctx.drawImage(bitmap, 0, 0, w, h);
+          const blob = await new Promise<Blob | null>((resolve) =>
+            canvas.toBlob(resolve, "image/jpeg", 0.85)
+          );
+          if (blob) {
+            uploadFile = new File([blob], "capture.jpg", { type: "image/jpeg" });
+          }
+        }
+        bitmap.close();
+      } catch {
+        // 리사이즈 실패 시 원본 그대로 전송
+      }
+    }
+
     const fd = new FormData();
-    fd.append("file", file);
+    fd.append("file", uploadFile, uploadFile instanceof File ? uploadFile.name : "capture.jpg");
     const res = await fetch("/api/ocr", { method: "POST", body: fd });
+    const data = await res.json().catch(() => null);
     if (!res.ok) {
       return {
         holdings: [],
-        message: "OCR API 연결에 실패했습니다. Cloudflare Pages 환경변수에 GEMINI_API_KEY를 설정해 주세요.",
+        message:
+          data?.message ||
+          `OCR API 오류가 발생했습니다 (HTTP ${res.status}). 잠시 후 다시 시도해 주세요.`,
       };
     }
-    return res.json();
+    return data || { holdings: [], message: "OCR 응답을 해석할 수 없습니다." };
   },
 
   async applyOcr(data: { account_id: number; replace_existing: boolean; holdings: any[] }) {

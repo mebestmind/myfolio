@@ -69,16 +69,43 @@ export async function onRequestPost(context) {
             ],
           },
         ],
+        generationConfig: {
+          responseMimeType: "application/json",
+          temperature: 0.1,
+        },
       }),
     });
 
     const data = await resp.json();
+    if (!resp.ok || data?.error) {
+      const apiMsg = data?.error?.message || `HTTP ${resp.status}`;
+      return new Response(
+        JSON.stringify({
+          holdings: [],
+          message: `Gemini API 오류: ${apiMsg}`,
+        }),
+        { status: 502, headers: { "Content-Type": "application/json" } }
+      );
+    }
+
     let rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
     rawText = rawText.trim();
     if (rawText.startsWith("```")) {
       rawText = rawText.split("```")[1] || "";
       if (rawText.startsWith("json")) rawText = rawText.slice(4);
       rawText = rawText.trim();
+    }
+    const arrMatch = rawText.match(/\[[\s\S]*\]/);
+    if (arrMatch) rawText = arrMatch[0];
+
+    if (!rawText) {
+      return new Response(
+        JSON.stringify({
+          holdings: [],
+          message: "이미지에서 텍스트를 읽지 못했습니다. 종목명·수량·평단가가 선명한 PNG/JPG 캡처로 다시 시도해 주세요.",
+        }),
+        { headers: { "Content-Type": "application/json" } }
+      );
     }
 
     const parsed = JSON.parse(rawText);
