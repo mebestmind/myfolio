@@ -14,7 +14,7 @@ import {
   Info,
   CheckCircle2,
 } from "lucide-react";
-import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from "recharts";
+import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, BarChart, Bar, XAxis, YAxis } from "recharts";
 import { formatKRW, formatPrice, formatPct, trendColor } from "@/lib/format";
 import { api } from "@/lib/api";
 import { evaluatePensionRules } from "@/lib/pension-rules";
@@ -45,6 +45,8 @@ export default function AssetsTab({
   const [analysisView, setAnalysisView] = useState<"weight" | "sector">("weight");
   const [showAllHoldings, setShowAllHoldings] = useState(false);
   const [showPensionDetail, setShowPensionDetail] = useState(true);
+  const [selectedDivMonth, setSelectedDivMonth] = useState<number>(new Date().getMonth() + 1);
+  const [simRatePct, setSimRatePct] = useState<number>(6);
 
   if (!summary) return null;
 
@@ -72,6 +74,18 @@ export default function AssetsTab({
   const handleDeleteOther = async (id: number, name: string) => {
     if (!confirm(`'${name}' 항목을 삭제할까요?`)) return;
     await api.deleteOtherAsset(id);
+    onReload();
+  };
+
+  const handleQuickFamilyAccount = async (owner: "자녀" | "배우자") => {
+    const existingCount = accounts.filter((a: any) => a.owner === owner).length;
+    const defaultName = `${owner} 계좌 ${existingCount + 1}`;
+    await api.createAccount({
+      name: defaultName,
+      broker: "미래에셋증권",
+      category: "직투",
+      owner,
+    });
     onReload();
   };
 
@@ -299,6 +313,27 @@ export default function AssetsTab({
                 </div>
               </div>
             ))}
+
+            {/* 가족 계좌 빠른 추가 */}
+            <div className="pt-2 border-t border-slate-100">
+              <div className="text-[11px] text-slate-500 mb-2">
+                가족 계좌 · 자녀·배우자 계좌도 함께 볼 수 있어요
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  onClick={() => handleQuickFamilyAccount("자녀")}
+                  className="py-2 rounded-xl border border-dashed border-slate-300 text-xs font-bold text-slate-700 hover:bg-blue-50 hover:border-blue-300 hover:text-[#2557D6] transition"
+                >
+                  + 자녀 계좌 넣기
+                </button>
+                <button
+                  onClick={() => handleQuickFamilyAccount("배우자")}
+                  className="py-2 rounded-xl border border-dashed border-slate-300 text-xs font-bold text-slate-700 hover:bg-blue-50 hover:border-blue-300 hover:text-[#2557D6] transition"
+                >
+                  + 배우자 계좌 넣기
+                </button>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -647,28 +682,120 @@ export default function AssetsTab({
           </div>
         )}
 
-        {/* 예상 배당·분배금 & 이대로 모으면 (IMG_2290 ~ 2291 스타일) */}
+        {/* 예상 배당·분배금 (1~12월 막대 차트 포함) & 이대로 모으면 (4%/6%/8% 전환) */}
         <div className="grid grid-cols-1 gap-3">
-          <div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-100">
-            <div className="text-xs font-semibold text-slate-500">예상 배당 · 분배금</div>
-            <div className="text-lg font-extrabold text-[#0D9488] mt-1">
-              월 평균 약 {formatKRW(div.monthly_krw || 0)}
+          <div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-3">
+            <div>
+              <div className="text-xs font-semibold text-slate-500">예상 배당 · 분배금</div>
+              <div className="text-lg font-extrabold text-[#0D9488] mt-1">
+                월 평균 약 {formatKRW(div.monthly_krw || 0)}
+              </div>
+              <div className="text-xs text-slate-500 mt-0.5">
+                연 약 {formatKRW(div.annual_krw || 0)} · 세후 월 약{" "}
+                {formatKRW(div.after_tax_monthly_krw || 0)} · 금융자산 연 {div.yield_on_financial_pct || 0}%
+              </div>
             </div>
-            <div className="text-xs text-slate-500 mt-0.5">
-              연 약 {formatKRW(div.annual_krw || 0)} · 세후 월 약{" "}
-              {formatKRW(div.after_tax_monthly_krw || 0)} · 금융자산 연 {div.yield_on_financial_pct || 0}%
-            </div>
+
+            {Array.isArray(div.monthly) && div.monthly.length > 0 && (
+              <>
+                <div className="h-36 w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={div.monthly}>
+                      <XAxis dataKey="label" tick={{ fontSize: 10 }} axisLine={false} tickLine={false} />
+                      <YAxis hide />
+                      <Tooltip formatter={(v: any) => formatKRW(Number(v))} />
+                      <Bar
+                        dataKey="total_krw"
+                        radius={[5, 5, 0, 0]}
+                        onClick={(d: any) => {
+                          if (d?.month) setSelectedDivMonth(d.month);
+                        }}
+                      >
+                        {div.monthly.map((entry: any) => (
+                          <Cell
+                            key={entry.month}
+                            cursor="pointer"
+                            fill={entry.month === selectedDivMonth ? "#0D9488" : "#99F6E4"}
+                          />
+                        ))}
+                      </Bar>
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+
+                {(() => {
+                  const md = div.monthly.find((x: any) => x.month === selectedDivMonth);
+                  if (!md) return null;
+                  return (
+                    <div className="border-t border-slate-100 pt-2.5">
+                      <div className="flex items-center justify-between mb-1.5">
+                        <span className="text-xs font-semibold text-slate-500">
+                          {md.month}월 예상 배당 · 분배금 (세전)
+                        </span>
+                        <span className="text-xs font-extrabold text-[#0D9488]">
+                          {formatKRW(md.total_krw)}
+                        </span>
+                      </div>
+                      <div className="space-y-1">
+                        {(md.breakdown || []).slice(0, 5).map((b: any) => (
+                          <div key={b.ticker} className="flex justify-between text-[11px]">
+                            <span className="text-slate-600 truncate">{b.name}</span>
+                            <span className="font-bold text-slate-900 shrink-0 ml-2">
+                              {formatKRW(b.amount_krw)}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })()}
+              </>
+            )}
           </div>
 
-          <div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-100">
-            <div className="text-xs font-semibold text-slate-500">이대로 모으면</div>
-            <div className="text-lg font-extrabold text-[#16377E] mt-1">
-              {proj.target_age}세에 약 {formatKRW(proj.projected_krw || 0)}
-            </div>
-            <div className="text-xs text-slate-500 mt-0.5">
-              매년 {formatKRW(proj.annual_saving_krw || 0)} 저축 · 연 수익률 {proj.expected_return_pct}% 가정 ({proj.years}년 복리)
-            </div>
-          </div>
+          {(() => {
+            const years = Math.max(1, Number(proj.years || 10));
+            const annualSave = Number(proj.annual_saving_krw || 0);
+            const otherCash = otherAssets
+              .filter((o: any) => o.category === "CASH")
+              .reduce((s: number, o: any) => s + Number(o.amount_krw || 0), 0);
+            const baseFin =
+              Number(summary.securities_total_krw || 0) +
+              Number(summary.pension_total_krw || 0) +
+              otherCash;
+            const r = simRatePct / 100;
+            let simProjected = baseFin;
+            for (let i = 0; i < years; i++) simProjected = (simProjected + annualSave) * (1 + r);
+
+            return (
+              <div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <div className="text-xs font-semibold text-slate-500">이대로 모으면</div>
+                  <div className="inline-flex rounded-lg border border-slate-200 p-0.5 bg-slate-50">
+                    {[4, 6, 8].map((rate) => (
+                      <button
+                        key={rate}
+                        onClick={() => setSimRatePct(rate)}
+                        className={`px-2.5 py-0.5 text-[11px] font-bold rounded-md transition ${
+                          simRatePct === rate
+                            ? "bg-[#16377E] text-white shadow-sm"
+                            : "text-slate-500 hover:text-slate-800"
+                        }`}
+                      >
+                        {rate}%
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="text-lg font-extrabold text-[#16377E]">
+                  {proj.target_age}세에 약 {formatKRW(Math.round(simProjected))}
+                </div>
+                <div className="text-xs text-slate-500">
+                  매년 {formatKRW(annualSave)} 저축 · 연 수익률 {simRatePct}% 가정 ({years}년 복리)
+                </div>
+              </div>
+            );
+          })()}
 
           {/* 계좌별 수익률 성과 비교 (참고용) */}
           {accounts.length > 0 && (

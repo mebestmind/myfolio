@@ -193,6 +193,26 @@ export const api = {
 
     const annualDivKrw = mergedHoldings.reduce((s: number, m: any) => s + m.annual_dividend_krw, 0);
     const monthlyDivKrw = annualDivKrw / 12;
+    const monthlyDivSchedule = Array.from({ length: 12 }, (_, idx) => {
+      const mo = idx + 1;
+      let total = 0;
+      const breakdown: { ticker: string; name: string; amount_krw: number }[] = [];
+      for (const m of mergedHoldings) {
+        if ((m.annual_dividend_krw || 0) <= 0) continue;
+        const months = String(m.dividend_months || "3,6,9,12")
+          .split(",")
+          .map((x) => Number(x.trim()))
+          .filter((x) => x >= 1 && x <= 12);
+        const effMonths = months.length > 0 ? months : [3, 6, 9, 12];
+        if (effMonths.includes(mo)) {
+          const per = m.annual_dividend_krw / effMonths.length;
+          total += per;
+          breakdown.push({ ticker: m.ticker, name: m.name, amount_krw: Math.round(per) });
+        }
+      }
+      breakdown.sort((a, b) => b.amount_krw - a.amount_krw);
+      return { month: mo, label: `${mo}월`, total_krw: Math.round(total), breakdown };
+    });
     const financialAssets = securitiesTotal + pensionTotal + otherCashTotal;
     const yieldOnFin = financialAssets > 0 ? (annualDivKrw / financialAssets) * 100 : 0;
 
@@ -235,6 +255,7 @@ export const api = {
         monthly_krw: Math.round(monthlyDivKrw),
         after_tax_monthly_krw: Math.round(monthlyDivKrw * 0.846),
         yield_on_financial_pct: Math.round(yieldOnFin * 100) / 100,
+        monthly: monthlyDivSchedule,
       },
       projection: {
         current_age: st.current_age,
@@ -597,6 +618,8 @@ export const api = {
       indicator_shocks: savedMacro.indicator_shocks || null,
       market_shocks: savedMacro.market_shocks || null,
       hot_indicators: savedMacro.hot_indicators || [],
+      overnight_markets: savedMacro.overnight_markets || [],
+      market_brief: savedMacro.market_brief || null,
       calendar: savedMacro.calendar || [],
       key_indicators: [
         { group: "위험선호", name: "VIX 공포지수", value: `${(map["^VIX"]?.price || 15.8).toFixed(2)}`, change: `${(map["^VIX"]?.change_pct || 0) >= 0 ? "+" : ""}${(map["^VIX"]?.change_pct || 0).toFixed(2)}%`, alert: false },
@@ -623,6 +646,15 @@ export const api = {
     db.insight_notes.push({ id, source_url: "", tags: "", ...data });
     saveDb(db);
     return { id, status: "created" };
+  },
+
+  async updateNote(id: number, data: any) {
+    const db = loadDb();
+    db.insight_notes = db.insight_notes.map((n: any) =>
+      n.id === id ? { ...n, ...data } : n
+    );
+    saveDb(db);
+    return { status: "updated" };
   },
 
   async deleteNote(id: number) {

@@ -1,10 +1,10 @@
 {
   "ticker": "KRW=X",
-  "price": 1331.6,
+  "price": 1330.81,
   "prev_close": 1333.25,
-  "change_pct": -0.12,
+  "change_pct": -0.18,
   "currency": "KRW",
   "live": true,
   "source": "yahoo",
-  "updated_at": "2026-12-31T11:07:55.896219+09:00"
+  "updated_at": "2026-12-31T11:18:36.605477+09:00"
 }

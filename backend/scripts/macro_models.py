@@ -39,6 +39,11 @@ FRED_SERIES = [
 
 YAHOO_MONTHLY_TICKERS = ["^GSPC", "^IXIC", "^NDX", "^SOX", "CL=F", "HG=F", "^VIX", "KRW=X"]
 YAHOO_DAILY_TICKERS = ["^GSPC", "^SOX", "^IXIC", "^NDX"]
+OVERNIGHT_SPECS = [
+    ("ES=F", "S&P500 선물", "CME"),
+    ("NQ=F", "나스닥100 선물", "CME"),
+    ("KRW=X", "원/달러 환율", "FX"),
+]
 
 # 2026~2027 주요 FOMC 정례회의 예정일 (발표일 기준)
 FOMC_DATES = [
@@ -439,15 +444,15 @@ def _compute_indicator_shocks(
     monthly_map: Dict[str, Dict[str, float]],
 ) -> Dict[str, Any]:
     specs = [
-        ("CL=F", "WTI 유가", "$", "원자재"),
-        ("DFII10", "실질 10년물", "%", "금리"),
-        ("HG=F", "구리", "$", "원자재"),
-        ("^VIX", "VIX 공포지수", "", "변동성"),
-        ("BAMLH0A0HYM2", "하이일드 스프레드", "%p", "신용"),
-        ("KRW=X", "원/달러 환율", "원", "환율"),
+        ("CL=F", "WTI 유가", "$", "원자재", "유가 → 물가 → 금리"),
+        ("DFII10", "실질 10년물", "%", "금리", "금리(할인율) → 주가"),
+        ("HG=F", "구리", "$", "원자재", "경기 → 기업이익"),
+        ("^VIX", "VIX 공포지수", "", "변동성", "위험회피 → 밸류에이션"),
+        ("BAMLH0A0HYM2", "하이일드 스프레드", "%p", "신용", "신용 스프레드 → 경기"),
+        ("KRW=X", "원/달러 환율", "원", "환율", "환율 → 외국인 수급"),
     ]
     items: List[Dict[str, Any]] = []
-    for key, name, unit, group in specs:
+    for key, name, unit, group, path_desc in specs:
         series = monthly_map.get(key) or {}
         ms = sorted(series.keys())
         if len(ms) < 24:
@@ -478,25 +483,34 @@ def _compute_indicator_shocks(
             state_label = "평온"
 
         cur_val = vals[-1]
+        prev_3m_val = vals[-4]
+        recent_slice = list(zip(ms[-6:], vals[-6:]))
+        peak_ym, peak_v = max(recent_slice, key=lambda x: x[1])
         chg_3m = changes[-1]
-        if unit == "원":
-            val_str = f"{round(cur_val):,}원"
-            chg_str = f"3개월 {chg_3m:+.1f}%"
-        elif unit == "$":
-            val_str = f"${cur_val:.2f}"
-            chg_str = f"3개월 {chg_3m:+.1f}%"
-        elif unit in ("%", "%p"):
-            val_str = f"{cur_val:.2f}{unit}"
-            chg_str = f"3개월 {chg_3m:+.2f}%p"
-        else:
-            val_str = f"{cur_val:.2f}"
-            chg_str = f"3개월 {chg_3m:+.1f}%"
+
+        def _fmt_v(v: float) -> str:
+            if unit == "원":
+                return f"{round(v):,}원"
+            if unit == "$":
+                return f"${v:.2f}"
+            if unit in ("%", "%p"):
+                return f"{v:.2f}{unit}"
+            return f"{v:.2f}"
+
+        val_str = _fmt_v(cur_val)
+        prev_str = _fmt_v(prev_3m_val)
+        peak_str = _fmt_v(peak_v)
+        chg_str = f"3개월 {chg_3m:+.2f}%p" if unit in ("%", "%p") else f"3개월 {chg_3m:+.1f}%"
 
         items.append({
             "key": key,
             "name": name,
             "group": group,
+            "path": path_desc,
             "value": val_str,
+            "prev_3m": prev_str,
+            "peak_value": peak_str,
+            "peak_ym": peak_ym.replace("-", "."),
             "change_3m": chg_str,
             "z_score": round(z_now, 2),
             "state": state,
@@ -744,6 +758,71 @@ def build_macro_bundle(quotes: Dict[str, Dict[str, Any]], now_kst: datetime) -> 
     spread_10_2 = round(us10y - us2y, 2)
     next_fomc, calendar = _build_calendar(now_kst)
 
+    # FOMC 기준금리 상단(DFEDTARU) 10년 월별 시계열 + 2026~2027 회의 일정표
+    dfedtaru_m = fred_m.get("DFEDTARU") or {}
+    fomc_rate_series = [
+        {"ym": ym, "rate": round(dfedtaru_m[ym], 2)}
+        for ym in sorted(dfedtaru_m.keys())[-120:]
+    ]
+    today_d = now_kst.date()
+    fomc_schedule = [
+        {
+            "date": d,
+            "year": d[:4],
+            "status": "예정" if date.fromisoformat(d) >= today_d else "완료",
+            "dday": (
+                f"D-{(date.fromisoformat(d) - today_d).days}"
+                if date.fromisoformat(d) >= today_d
+                else "완료"
+            ),
+        }
+        for d in FOMC_DATES
+    ]
+
+    # 밤사이 시장 (미국 선물 ES=F, NQ=F + 원/달러)
+    overnight_markets: List[Dict[str, Any]] = []
+    with concurrent.futures.ThreadPoolExecutor(max_workers=3) as ex_ov:
+        ov_futs = {
+            ex_ov.submit(_fetch_yahoo_series, tk, "5d", "1d"): (tk, nm, mk)
+            for tk, nm, mk in OVERNIGHT_SPECS
+        }
+        for fut, (tk, nm, mk) in ov_futs.items():
+            pts = fut.result()
+            if len(pts) >= 2:
+                cur_p, prev_p = pts[-1][1], pts[-2][1]
+                chg_p = ((cur_p - prev_p) / prev_p * 100.0) if prev_p > 0 else 0.0
+                overnight_markets.append({
+                    "ticker": tk,
+                    "name": nm,
+                    "market": mk,
+                    "price": round(cur_p, 2),
+                    "change_pct": round(chg_p, 2),
+                })
+
+    # 오늘의 미국·국내 시장 자동 브리핑
+    sp_q = quotes.get("^GSPC", {})
+    nq_q = quotes.get("^IXIC", {})
+    dji_q = quotes.get("^DJI", {})
+    sox_q = quotes.get("^SOX", {})
+    ks_q = quotes.get("^KS11", {})
+    kq_q = quotes.get("^KQ11", {})
+    vix_q = quotes.get("^VIX", {})
+    sp_c = float(sp_q.get("change_pct", 0.0))
+    sox_c = float(sox_q.get("change_pct", 0.0))
+    ks_c = float(ks_q.get("change_pct", 0.0))
+    us_dir = "상승" if sp_c > 0.2 else ("하락" if sp_c < -0.2 else "보합")
+    market_brief = {
+        "title": f"뉴욕증시 {us_dir} 마감 · S&P500 {sp_c:+.2f}%, 반도체(SOX) {sox_c:+.2f}%",
+        "body": (
+            f"미국 S&P500은 {sp_q.get('price', 0):,.1f}({sp_c:+.2f}%), "
+            f"나스닥은 {nq_q.get('price', 0):,.1f}({float(nq_q.get('change_pct', 0)):+.2f}%), "
+            f"다우는 {dji_q.get('price', 0):,.1f}({float(dji_q.get('change_pct', 0)):+.2f}%)를 기록했습니다. "
+            f"미국채 10년물 금리는 {us10y:.2f}%, VIX 공포지수는 {float(vix_q.get('price', 0)):.2f}이며, "
+            f"국내 코스피는 {ks_q.get('price', 0):,.1f}({ks_c:+.2f}%), 코스닥은 {kq_q.get('price', 0):,.1f}({float(kq_q.get('change_pct', 0)):+.2f}%) 흐름입니다."
+        ),
+        "updated_label": now_kst.strftime("%m/%d %H:%M 기준"),
+    }
+
     # Derive 3-axis summary from S&P500 macro map (for backwards compatibility)
     sp_map = index_maps.get("sp500")
     if sp_map and sp_map.get("models"):
@@ -790,11 +869,15 @@ def build_macro_bundle(quotes: Dict[str, Dict[str, Any]], now_kst: datetime) -> 
             "real10y": f"{real10y:.2f}%",
             "spread_10_2": f"{spread_10_2:+.2f}%p",
             "next_meeting": next_fomc,
+            "rate_series": fomc_rate_series,
+            "schedule": fomc_schedule,
         },
         "axes": axes,
         "macro_map": index_maps,
         "indicator_shocks": indicator_shocks,
         "market_shocks": market_shocks,
         "hot_indicators": hot_indicators,
+        "overnight_markets": overnight_markets,
+        "market_brief": market_brief,
         "calendar": calendar,
     }

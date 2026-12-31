@@ -9,6 +9,8 @@ import {
   Percent,
   ChevronRight,
   ChevronDown,
+  Scale,
+  Newspaper,
 } from "lucide-react";
 import { api } from "@/lib/api";
 import { POPULAR_SYMBOLS } from "@/lib/store";
@@ -23,6 +25,8 @@ interface MarketTabProps {
 type TopCategory = "macro" | "stock" | "etf";
 type MacroSubTab = "overview" | "hot" | "calendar" | "fomc";
 type IndexKey = "sp500" | "nasdaq" | "nasdaq100";
+type FomcRange = "1Y" | "5Y" | "10Y";
+type EtfBrand = "전체" | "TIGER" | "KODEX" | "미국 ETF";
 
 const SIGMA_BUCKETS = [
   { idx: 0, label: "크게 쌈", range: "≤-2σ" },
@@ -67,15 +71,101 @@ function shockCardStyle(level: string) {
   };
 }
 
+function FomcRateChart({
+  series,
+  range,
+}: {
+  series: { ym: string; rate: number }[];
+  range: FomcRange;
+}) {
+  const months = range === "1Y" ? 13 : range === "5Y" ? 60 : 120;
+  const data = series.slice(-months);
+  if (data.length < 2) return null;
+
+  const W = 360;
+  const H = 150;
+  const padL = 32;
+  const padR = 12;
+  const padT = 12;
+  const padB = 22;
+  const plotW = W - padL - padR;
+  const plotH = H - padT - padB;
+  const n = data.length;
+
+  const rates = data.map((d) => d.rate);
+  const yMin = Math.max(0, Math.floor((Math.min(...rates) - 0.5) * 2) / 2);
+  const yMax = Math.ceil((Math.max(...rates) + 0.5) * 2) / 2;
+  const xOf = (i: number) => padL + (i / Math.max(1, n - 1)) * plotW;
+  const yOf = (v: number) =>
+    padT + plotH - ((v - yMin) / Math.max(0.25, yMax - yMin)) * plotH;
+
+  // Step path for policy rate
+  let pathD = "";
+  data.forEach((d, i) => {
+    const x = xOf(i);
+    const y = yOf(d.rate);
+    if (i === 0) {
+      pathD += `M${x.toFixed(1)},${y.toFixed(1)}`;
+    } else {
+      const prevY = yOf(data[i - 1].rate);
+      pathD += ` L${x.toFixed(1)},${prevY.toFixed(1)} L${x.toFixed(1)},${y.toFixed(1)}`;
+    }
+  });
+  const areaD = `${pathD} L${xOf(n - 1).toFixed(1)},${(padT + plotH).toFixed(1)} L${padL},${(
+    padT + plotH
+  ).toFixed(1)} Z`;
+
+  const stepY = yMax - yMin > 4 ? 2 : yMax - yMin > 2 ? 1 : 0.5;
+  const yTicks: number[] = [];
+  for (let v = yMin; v <= yMax + 0.01; v += stepY) yTicks.push(Math.round(v * 100) / 100);
+
+  const last = data[n - 1];
+
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto select-none">
+      {yTicks.map((t) => {
+        const y = yOf(t);
+        return (
+          <g key={t}>
+            <line x1={padL} x2={W - padR} y1={y} y2={y} stroke="#E2E8F0" strokeWidth={1} />
+            <text x={padL - 5} y={y + 3} textAnchor="end" fontSize={9} fill="#94A3B8">
+              {t.toFixed(t % 1 === 0 ? 0 : 1)}%
+            </text>
+          </g>
+        );
+      })}
+      <path d={areaD} fill="#2557D6" fillOpacity={0.09} />
+      <path d={pathD} fill="none" stroke="#16377E" strokeWidth={2} />
+      <circle cx={xOf(n - 1)} cy={yOf(last.rate)} r={3.5} fill="#16377E" />
+      <text x={padL} y={H - 5} fontSize={9.5} fill="#64748B">
+        {data[0].ym}
+      </text>
+      <text x={W - padR} y={H - 5} textAnchor="end" fontSize={9.5} fill="#64748B">
+        {last.ym}
+      </text>
+    </svg>
+  );
+}
+
 export default function MarketTab({ indices, macro }: MarketTabProps) {
   const [category, setCategory] = useState<TopCategory>("macro");
   const [macroSub, setMacroSub] = useState<MacroSubTab>("overview");
   const [selectedIndex, setSelectedIndex] = useState<IndexKey>("sp500");
   const [shockOpen, setShockOpen] = useState(false);
 
+  // FOMC 차트 기간
+  const [fomcRange, setFomcRange] = useState<FomcRange>("5Y");
+
+  // 일정 필터
+  const [calWindow, setCalWindow] = useState<"all" | "30d">("all");
+  const [calImp, setCalImp] = useState<"all" | "high">("all");
+
+  // 종목/ETF 검색 & 비교
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<any[]>([]);
   const [quote, setQuote] = useState<any>(null);
+  const [etfBrand, setEtfBrand] = useState<EtfBrand>("전체");
+  const [compareItems, setCompareItems] = useState<any[]>([]);
 
   const handleSearch = async (val: string) => {
     setQuery(val);
@@ -88,10 +178,38 @@ export default function MarketTab({ indices, macro }: MarketTabProps) {
     setQuote({ ...data, name });
   };
 
+  const toggleCompareEtf = async (item: any) => {
+    const exists = compareItems.some((x) => x.ticker === item.ticker);
+    if (exists) {
+      setCompareItems((prev) => prev.filter((x) => x.ticker !== item.ticker));
+      return;
+    }
+    const q = await api.getQuote(item.ticker);
+    const enriched = { ...item, price: q?.price || 0, change_pct: q?.change_pct || 0, currency: q?.currency || (item.market === "US" ? "USD" : "KRW") };
+    setCompareItems((prev) => [...prev.slice(-1), enriched]);
+  };
+
   const activeMap = macro?.macro_map?.[selectedIndex] || macro?.macro_map?.sp500 || null;
   const indicatorShocks = macro?.indicator_shocks || null;
   const marketShocks = macro?.market_shocks || null;
-  const etfList = POPULAR_SYMBOLS.filter((s) => s.asset_type === "ETF");
+  const activeShocks = (indicatorShocks?.items || []).filter((x: any) => x.state === "active");
+  const cooledShocks = (indicatorShocks?.items || []).filter((x: any) => x.state === "cooled");
+
+  const filteredCalendar = (macro?.calendar || []).filter((ev: any) => {
+    if (calImp === "high" && ev.importance !== "high") return false;
+    if (calWindow === "30d") {
+      const m = String(ev.dday || "").match(/D-(\d+)/);
+      if (m && Number(m[1]) > 30) return false;
+    }
+    return true;
+  });
+
+  const allEtfs = POPULAR_SYMBOLS.filter((s) => s.asset_type === "ETF");
+  const filteredEtfs = allEtfs.filter((item) => {
+    if (etfBrand === "전체") return true;
+    if (etfBrand === "미국 ETF") return item.market === "US";
+    return item.name.toUpperCase().includes(etfBrand);
+  });
 
   return (
     <div className="space-y-3 pb-6">
@@ -162,7 +280,6 @@ export default function MarketTab({ indices, macro }: MarketTabProps) {
         {/* ================= 매크로 > 한눈에 ================= */}
         {category === "macro" && macroSub === "overview" && macro && (
           <>
-            {/* 매크로 맵 카드 */}
             {activeMap ? (
               <div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-3">
                 <div className="flex items-center justify-between">
@@ -377,26 +494,16 @@ export default function MarketTab({ indices, macro }: MarketTabProps) {
                 )}
               </div>
             ) : (
-              /* 폴백: 매크로 맵 미로드 시 3축 방향성 카드 */
               <div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-100">
                 <h2 className="text-sm font-bold text-slate-900 mb-1">매크로 3축 방향성</h2>
-                <p className="text-[11px] text-slate-500 mb-3">
-                  유동성 · 금리 · 이익 축별 현재 균형 상태
-                </p>
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-3 gap-2 mt-2">
                   {(macro.axes || []).map((ax: any) => (
                     <div
                       key={ax.name}
                       className="bg-[#F8FAFC] border border-slate-100 rounded-xl p-3 text-center"
                     >
                       <div className="text-xs font-bold text-slate-800">{ax.name}</div>
-                      <div
-                        className={`text-sm font-extrabold mt-1 ${
-                          ax.status === "우호" ? "text-emerald-600" : "text-amber-600"
-                        }`}
-                      >
-                        {ax.status === "우호" ? "▲ 우호" : "● 중립"}
-                      </div>
+                      <div className="text-sm font-extrabold mt-1 text-amber-600">{ax.status}</div>
                     </div>
                   ))}
                 </div>
@@ -417,7 +524,6 @@ export default function MarketTab({ indices, macro }: MarketTabProps) {
                   {marketShocks.headline}
                 </p>
 
-                {/* 산업·섹터 vs 지수 */}
                 {marketShocks.sector?.length > 0 && (
                   <div className="space-y-1.5">
                     <div className="text-[11px] font-bold text-slate-500">
@@ -426,10 +532,7 @@ export default function MarketTab({ indices, macro }: MarketTabProps) {
                     {marketShocks.sector.map((item: any) => {
                       const st = shockCardStyle(item.level);
                       return (
-                        <div
-                          key={item.title}
-                          className={`rounded-xl p-3 border ${st.box}`}
-                        >
+                        <div key={item.title} className={`rounded-xl p-3 border ${st.box}`}>
                           <div className="flex items-center justify-between gap-2">
                             <div className="text-xs font-extrabold text-slate-900">
                               {item.title}
@@ -444,26 +547,20 @@ export default function MarketTab({ indices, macro }: MarketTabProps) {
                           <div className="text-[10.5px] text-slate-500 mt-1">
                             {item.sub_line_1}
                           </div>
-                          <div className="text-[10.5px] text-slate-500">
-                            {item.sub_line_2}
-                          </div>
+                          <div className="text-[10.5px] text-slate-500">{item.sub_line_2}</div>
                         </div>
                       );
                     })}
                   </div>
                 )}
 
-                {/* 이벤트 */}
                 {marketShocks.events?.length > 0 && (
                   <div className="space-y-1.5">
                     <div className="text-[11px] font-bold text-slate-500">이벤트</div>
                     {marketShocks.events.map((item: any) => {
                       const st = shockCardStyle(item.level);
                       return (
-                        <div
-                          key={item.title}
-                          className={`rounded-xl p-3 border ${st.box}`}
-                        >
+                        <div key={item.title} className={`rounded-xl p-3 border ${st.box}`}>
                           <div className="flex items-center justify-between gap-2">
                             <div className="text-xs font-extrabold text-slate-900">
                               {item.title}
@@ -478,9 +575,7 @@ export default function MarketTab({ indices, macro }: MarketTabProps) {
                           <div className="text-[10.5px] text-slate-500 mt-1">
                             {item.sub_line_1}
                           </div>
-                          <div className="text-[10.5px] text-slate-500">
-                            {item.sub_line_2}
-                          </div>
+                          <div className="text-[10.5px] text-slate-500">{item.sub_line_2}</div>
                         </div>
                       );
                     })}
@@ -488,7 +583,8 @@ export default function MarketTab({ indices, macro }: MarketTabProps) {
                 )}
               </div>
             )}
-            {/* 3모형 시계열 차트 (지수로 보기 / σ로 보기, 2년·3년·5년·전체) */}
+
+            {/* 3모형 시계열 차트 */}
             {activeMap?.models && (
               <MacroModelCharts
                 models={activeMap.models}
@@ -501,6 +597,87 @@ export default function MarketTab({ indices, macro }: MarketTabProps) {
         {/* ================= 매크로 > Hot지표 ================= */}
         {category === "macro" && macroSub === "hot" && macro && (
           <>
+            {/* 지표충격 전달 경로 뷰 */}
+            {indicatorShocks && (
+              <div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-3">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h2 className="text-[15px] font-extrabold text-slate-900">지표충격</h2>
+                    <p className="text-[11px] text-slate-500">
+                      어떤 지표가 튀었고 어느 경로로 번지나
+                    </p>
+                  </div>
+                  <span className="text-[11px] font-bold text-slate-600">
+                    진행 중 <b className="text-rose-600">{activeShocks.length}</b> · 꺼짐{" "}
+                    <b>{cooledShocks.length}</b>
+                  </span>
+                </div>
+
+                {/* ● 진행 중 */}
+                <div className="space-y-2">
+                  <div className="text-[11px] font-extrabold text-rose-600">● 진행 중</div>
+                  {activeShocks.length === 0 ? (
+                    <div className="rounded-xl p-3 bg-slate-50 text-xs text-slate-500">
+                      현재 진행 중인 급격한 지표충격이 없습니다.
+                    </div>
+                  ) : (
+                    activeShocks.map((it: any) => (
+                      <div
+                        key={it.key}
+                        className="rounded-xl p-3 bg-[#FEF2F2] border border-[#FECACA] space-y-1"
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-extrabold text-slate-900">{it.name}</span>
+                          <span className="text-[10.5px] font-bold text-rose-600">
+                            z={it.z_score >= 0 ? "+" : ""}
+                            {it.z_score}
+                          </span>
+                        </div>
+                        <div className="text-xs font-bold text-slate-800">
+                          {it.prev_3m ? `${it.prev_3m} → ${it.value}` : it.value} ({it.change_3m})
+                        </div>
+                        {it.path && (
+                          <div className="text-[11px] text-rose-700 font-semibold">
+                            번지는 길: {it.path}
+                          </div>
+                        )}
+                      </div>
+                    ))
+                  )}
+                </div>
+
+                {/* ○ 최근 꺼짐 */}
+                {cooledShocks.length > 0 && (
+                  <div className="space-y-1.5 pt-1 border-t border-slate-100">
+                    <div className="text-[11px] font-extrabold text-slate-600">
+                      ○ 최근 3개월 안에 튀었다가 꺼짐
+                    </div>
+                    <div className="divide-y divide-slate-100">
+                      {cooledShocks.map((it: any) => (
+                        <div
+                          key={it.key}
+                          className="py-2 flex items-center justify-between gap-2 text-xs"
+                        >
+                          <div>
+                            <div className="font-bold text-slate-800">{it.name}</div>
+                            {it.path && (
+                              <div className="text-[10.5px] text-slate-400">{it.path}</div>
+                            )}
+                          </div>
+                          <div className="text-right shrink-0">
+                            <div className="font-bold text-slate-900">
+                              고점 {it.peak_value} ({it.peak_ym}) → 지금 {it.value}
+                            </div>
+                            <div className="text-[10.5px] text-slate-400">{it.change_3m}</div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
             {macro.hot_indicators?.length > 0 && (
               <div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-100">
                 <h2 className="text-sm font-bold text-slate-900 mb-3">
@@ -559,44 +736,116 @@ export default function MarketTab({ indices, macro }: MarketTabProps) {
 
         {/* ================= 매크로 > 일정 ================= */}
         {category === "macro" && macroSub === "calendar" && macro && (
-          <div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-100">
-            <div className="flex items-center justify-between mb-3">
-              <h2 className="text-sm font-bold text-slate-900">주요 미국 거시 · FOMC 일정</h2>
-              <span className="text-[11px] text-slate-400">발표 예정일 기준</span>
-            </div>
-            <div className="divide-y divide-slate-100">
-              {(macro.calendar || []).map((ev: any) => (
-                <div
-                  key={`${ev.date}-${ev.title}`}
-                  className="py-2.5 flex items-center justify-between gap-2"
-                >
-                  <div>
-                    <div className="flex items-center gap-1.5">
-                      <span
-                        className={`text-[10px] font-extrabold px-1.5 py-0.5 rounded ${
-                          ev.importance === "high"
-                            ? "bg-[#102C6B] text-white"
-                            : "bg-slate-100 text-slate-600"
-                        }`}
-                      >
-                        {ev.category}
-                      </span>
-                      <span className="text-xs font-bold text-slate-900">{ev.title}</span>
+          <>
+            {/* 밤사이 시장 (미국 선물·환율) */}
+            {macro.overnight_markets?.length > 0 && (
+              <div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-100">
+                <div className="flex items-center justify-between mb-2.5">
+                  <h2 className="text-sm font-bold text-slate-900">밤사이 시장 (미국 선물 · 환율)</h2>
+                  <span className="text-[10.5px] text-slate-400">전일 정산 대비</span>
+                </div>
+                <div className="grid grid-cols-3 gap-2">
+                  {macro.overnight_markets.map((ov: any) => (
+                    <div
+                      key={ov.ticker}
+                      className="bg-[#F8FAFC] border border-slate-100 rounded-xl p-2.5"
+                    >
+                      <div className="text-[10px] text-slate-400">{ov.market}</div>
+                      <div className="text-[11px] font-bold text-slate-800 mt-0.5 truncate">
+                        {ov.name}
+                      </div>
+                      <div className="text-xs font-extrabold text-slate-900 mt-1">
+                        {ov.price.toLocaleString()}
+                      </div>
+                      <div className={`text-[11px] font-bold mt-0.5 ${trendColor(ov.change_pct)}`}>
+                        {formatPct(ov.change_pct)}
+                      </div>
                     </div>
-                    <div className="text-[11px] text-slate-400 mt-0.5">{ev.date}</div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-3">
+              <div className="flex items-center justify-between">
+                <h2 className="text-sm font-bold text-slate-900">주요 미국 거시 · FOMC 일정</h2>
+                <span className="text-[11px] text-slate-400">발표 예정일 기준</span>
+              </div>
+
+              {/* 기간 & 중요도 필터 */}
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div className="flex gap-1">
+                  {[
+                    { key: "all" as const, label: "전체 기간" },
+                    { key: "30d" as const, label: "30일 이내" },
+                  ].map((f) => (
+                    <button
+                      key={f.key}
+                      onClick={() => setCalWindow(f.key)}
+                      className={`px-2.5 py-1 rounded-full text-[11px] font-bold transition ${
+                        calWindow === f.key
+                          ? "bg-[#102C6B] text-white"
+                          : "bg-slate-100 text-slate-600"
+                      }`}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
+                <div className="flex gap-1">
+                  {[
+                    { key: "all" as const, label: "★ 전체" },
+                    { key: "high" as const, label: "★★★ FOMC만" },
+                  ].map((f) => (
+                    <button
+                      key={f.key}
+                      onClick={() => setCalImp(f.key)}
+                      className={`px-2.5 py-1 rounded-full text-[11px] font-bold transition ${
+                        calImp === f.key
+                          ? "bg-[#2557D6] text-white"
+                          : "bg-slate-100 text-slate-600"
+                      }`}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="divide-y divide-slate-100">
+                {filteredCalendar.map((ev: any) => (
+                  <div
+                    key={`${ev.date}-${ev.title}`}
+                    className="py-2.5 flex items-center justify-between gap-2"
+                  >
+                    <div>
+                      <div className="flex items-center gap-1.5">
+                        <span
+                          className={`text-[10px] font-extrabold px-1.5 py-0.5 rounded ${
+                            ev.importance === "high"
+                              ? "bg-[#102C6B] text-white"
+                              : "bg-slate-100 text-slate-600"
+                          }`}
+                        >
+                          {ev.category}
+                        </span>
+                        <span className="text-xs font-bold text-slate-900">{ev.title}</span>
+                      </div>
+                      <div className="text-[11px] text-slate-400 mt-0.5">{ev.date}</div>
+                    </div>
+                    <span className="text-xs font-extrabold text-[#2557D6] shrink-0">
+                      {ev.dday}
+                    </span>
                   </div>
-                  <span className="text-xs font-extrabold text-[#2557D6] shrink-0">
-                    {ev.dday}
-                  </span>
-                </div>
-              ))}
-              {(!macro.calendar || macro.calendar.length === 0) && (
-                <div className="py-6 text-center text-xs text-slate-400">
-                  등록된 예정 일정이 없습니다.
-                </div>
-              )}
+                ))}
+                {filteredCalendar.length === 0 && (
+                  <div className="py-6 text-center text-xs text-slate-400">
+                    선택한 조건에 해당하는 예정 일정이 없습니다.
+                  </div>
+                )}
+              </div>
             </div>
-          </div>
+          </>
         )}
 
         {/* ================= 매크로 > FOMC ================= */}
@@ -653,6 +902,62 @@ export default function MarketTab({ indices, macro }: MarketTabProps) {
               )}
             </div>
 
+            {/* 기준금리 목표 상단 (DFEDTARU) 1Y / 5Y / 10Y 차트 */}
+            {macro.fomc.rate_series?.length > 1 && (
+              <div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h2 className="text-sm font-bold text-slate-900">기준금리 목표 상단 추이</h2>
+                    <p className="text-[10.5px] text-slate-400">FRED DFEDTARU · 월말 기준</p>
+                  </div>
+                  <div className="inline-flex rounded-lg border border-slate-200 p-0.5 bg-slate-50">
+                    {(["1Y", "5Y", "10Y"] as FomcRange[]).map((r) => (
+                      <button
+                        key={r}
+                        onClick={() => setFomcRange(r)}
+                        className={`px-2 py-0.5 text-[11px] font-bold rounded-md transition ${
+                          fomcRange === r
+                            ? "bg-white text-[#102C6B] shadow-sm border border-slate-200"
+                            : "text-slate-500"
+                        }`}
+                      >
+                        {r}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <FomcRateChart series={macro.fomc.rate_series} range={fomcRange} />
+              </div>
+            )}
+
+            {/* 2026~2027 FOMC 정례회의 일정표 */}
+            {macro.fomc.schedule?.length > 0 && (
+              <div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-2.5">
+                <h2 className="text-sm font-bold text-slate-900">2026 · 2027년 FOMC 정례회의 일정</h2>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {macro.fomc.schedule.map((item: any) => (
+                    <div
+                      key={item.date}
+                      className={`rounded-xl px-2.5 py-2 border text-xs flex items-center justify-between ${
+                        item.status === "예정"
+                          ? "bg-blue-50/50 border-blue-100"
+                          : "bg-slate-50 border-slate-100 text-slate-400"
+                      }`}
+                    >
+                      <span className="font-bold">{item.date}</span>
+                      <span
+                        className={`text-[10px] font-extrabold ${
+                          item.status === "예정" ? "text-[#2557D6]" : "text-slate-400"
+                        }`}
+                      >
+                        {item.dday}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
             {/* 매크로 3축 방향성 */}
             <div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-100">
               <h2 className="text-sm font-bold text-slate-900 mb-1">매크로 3축 방향성</h2>
@@ -694,6 +999,25 @@ export default function MarketTab({ indices, macro }: MarketTabProps) {
         {/* ================= 주식 · 지수 ================= */}
         {category === "stock" && (
           <>
+            {/* 오늘의 미국·국내 시장 자동 브리핑 */}
+            {macro?.market_brief && (
+              <div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-1.5 text-xs font-extrabold text-[#102C6B]">
+                    <Newspaper className="w-3.5 h-3.5" />
+                    <span>오늘의 시장 브리핑</span>
+                  </div>
+                  <span className="text-[10.5px] text-slate-400">
+                    {macro.market_brief.updated_label}
+                  </span>
+                </div>
+                <div className="text-xs font-extrabold text-slate-900">
+                  {macro.market_brief.title}
+                </div>
+                <p className="text-xs text-slate-600 leading-relaxed">{macro.market_brief.body}</p>
+              </div>
+            )}
+
             <div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-100">
               <h2 className="text-sm font-bold text-slate-900 mb-2">
                 국내 · 미국 주식/ETF 시세 조회
@@ -773,8 +1097,93 @@ export default function MarketTab({ indices, macro }: MarketTabProps) {
         {category === "etf" && (
           <div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-3">
             <div className="flex items-center justify-between">
-              <h2 className="text-sm font-bold text-slate-900">주요 국내 · 미국 ETF 빠른 조회</h2>
-              <span className="text-[11px] text-slate-400">터치하여 실시간 시세 확인</span>
+              <h2 className="text-sm font-bold text-slate-900">국내 · 미국 ETF 조회 및 비교</h2>
+              <span className="text-[11px] text-slate-400">최대 2종목 비교 가능</span>
+            </div>
+
+            {/* 운용사 / 시장 필터 */}
+            <div className="flex gap-1.5 overflow-x-auto no-scrollbar">
+              {(["전체", "TIGER", "KODEX", "미국 ETF"] as EtfBrand[]).map((b) => (
+                <button
+                  key={b}
+                  onClick={() => setEtfBrand(b)}
+                  className={`px-3 py-1 rounded-full text-xs font-bold shrink-0 transition ${
+                    etfBrand === b
+                      ? "bg-[#102C6B] text-white"
+                      : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                  }`}
+                >
+                  {b}
+                </button>
+              ))}
+            </div>
+
+            {/* 2종목 나란히 비교 카드 */}
+            {compareItems.length > 0 && (
+              <div className="bg-[#F2F5FA] rounded-2xl p-3 space-y-2">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-1.5 text-xs font-extrabold text-[#102C6B]">
+                    <Scale className="w-3.5 h-3.5" />
+                    <span>ETF 비교 ({compareItems.length}/2)</span>
+                  </div>
+                  <button
+                    onClick={() => setCompareItems([])}
+                    className="text-[11px] text-slate-500 hover:text-slate-800"
+                  >
+                    초기화
+                  </button>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  {compareItems.map((c) => (
+                    <div key={c.ticker} className="bg-white rounded-xl p-2.5 border border-slate-200/80">
+                      <div className="text-xs font-extrabold text-slate-900 truncate">{c.name}</div>
+                      <div className="text-[10px] text-slate-400 mt-0.5">
+                        {c.ticker} · {c.sector}
+                      </div>
+                      <div className="text-sm font-black text-slate-900 mt-1.5">
+                        {c.currency === "USD"
+                          ? `$${c.price.toLocaleString()}`
+                          : `${Math.round(c.price).toLocaleString()}원`}
+                      </div>
+                      <div className={`text-xs font-bold ${trendColor(c.change_pct)}`}>
+                        {formatPct(c.change_pct)}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="divide-y divide-slate-100">
+              {filteredEtfs.map((item) => {
+                const picked = compareItems.some((x) => x.ticker === item.ticker);
+                return (
+                  <div
+                    key={item.ticker}
+                    className="py-2.5 flex items-center justify-between gap-2 text-xs"
+                  >
+                    <button
+                      onClick={() => fetchQuote(item.ticker, item.name)}
+                      className="text-left min-w-0 flex-1"
+                    >
+                      <div className="font-bold text-slate-900 truncate">{item.name}</div>
+                      <div className="text-[11px] text-slate-400">
+                        {item.ticker} · {item.market === "US" ? "미국" : "국내"} · {item.sector}
+                      </div>
+                    </button>
+                    <button
+                      onClick={() => toggleCompareEtf(item)}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold shrink-0 transition ${
+                        picked
+                          ? "bg-[#2557D6] text-white"
+                          : "bg-slate-100 text-slate-600 hover:bg-blue-50 hover:text-[#2557D6]"
+                      }`}
+                    >
+                      {picked ? "비교 중" : "비교"}
+                    </button>
+                  </div>
+                );
+              })}
             </div>
 
             {quote && (
@@ -795,24 +1204,6 @@ export default function MarketTab({ indices, macro }: MarketTabProps) {
                 </div>
               </div>
             )}
-
-            <div className="divide-y divide-slate-100">
-              {etfList.map((item) => (
-                <button
-                  key={item.ticker}
-                  onClick={() => fetchQuote(item.ticker, item.name)}
-                  className="w-full py-2.5 flex items-center justify-between text-xs hover:bg-slate-50 text-left"
-                >
-                  <div>
-                    <div className="font-bold text-slate-900">{item.name}</div>
-                    <div className="text-[11px] text-slate-400">
-                      {item.ticker} · {item.market === "US" ? "미국" : "국내"} · {item.sector}
-                    </div>
-                  </div>
-                  <ChevronRight className="w-4 h-4 text-slate-400" />
-                </button>
-              ))}
-            </div>
           </div>
         )}
       </div>
