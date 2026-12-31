@@ -148,6 +148,7 @@ export default function AppPage() {
                 summary={summary}
                 indices={indices}
                 strategies={strategies}
+                macro={macro}
                 onNavigate={setActiveTab}
                 onOpenOcr={() => setOcrOpen(true)}
                 onSelectWaterDown={setWaterDownHolding}

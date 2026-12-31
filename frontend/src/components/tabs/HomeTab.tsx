@@ -1,13 +1,16 @@
 "use client";
 
-import { ChevronRight, AlertTriangle, Calculator, Camera } from "lucide-react";
+import { useEffect, useState } from "react";
+import { ChevronRight, AlertTriangle, Calculator, Camera, CalendarDays, History, Activity } from "lucide-react";
 import { formatKRW, formatPct, trendColor } from "@/lib/format";
+import { api } from "@/lib/api";
 import { TabKey } from "../BottomNav";
 
 interface HomeTabProps {
   summary: any;
   indices: any[];
   strategies: any[];
+  macro?: any;
   onNavigate: (tab: TabKey) => void;
   onOpenOcr: () => void;
   onSelectWaterDown: (holding: any) => void;
@@ -17,13 +20,22 @@ export default function HomeTab({
   summary,
   indices,
   strategies,
+  macro,
   onNavigate,
   onOpenOcr,
   onSelectWaterDown,
 }: HomeTabProps) {
+  const [history, setHistory] = useState<any[]>([]);
+  useEffect(() => {
+    api.getStrategyHistory().then(setHistory).catch(() => {});
+  }, [strategies]);
+
   const pa = summary?.portfolio_analysis;
   const underwater = pa?.underwater_holdings || [];
   const div = summary?.dividend_summary;
+  const spMap = macro?.macro_map?.sp500;
+  const marketHeadline = macro?.market_shocks?.headline;
+  const upcomingCal = (macro?.calendar || []).slice(0, 4);
 
   return (
     <div className="space-y-3 pb-4">
@@ -142,6 +154,64 @@ export default function HomeTab({
           </div>
         )}
 
+        {/* 오늘의 매크로 맵 한줄 요약 */}
+        {spMap && (
+          <button
+            onClick={() => onNavigate("market")}
+            className="w-full bg-white rounded-2xl p-3.5 shadow-sm border border-slate-100 text-left hover:border-blue-200 transition"
+          >
+            <div className="flex items-center justify-between mb-1">
+              <div className="flex items-center gap-1.5 text-xs font-extrabold text-slate-900">
+                <Activity className="w-3.5 h-3.5 text-[#2557D6]" />
+                <span>매크로 맵 · S&amp;P500</span>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-[#111E32] text-white">
+                  {spMap.status_label} ({spMap.avg_sigma >= 0 ? "+" : ""}{Number(spMap.avg_sigma).toFixed(2)}σ)
+                </span>
+              </div>
+              <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+            </div>
+            {marketHeadline && (
+              <p className="text-[11px] text-slate-600 truncate">{marketHeadline}</p>
+            )}
+          </button>
+        )}
+
+        {/* 최근 전략 변경 이력 */}
+        {history.length > 0 && (
+          <div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-100">
+            <div className="flex items-center justify-between mb-2">
+              <div className="flex items-center gap-1.5">
+                <History className="w-4 h-4 text-[#2557D6]" />
+                <h2 className="text-sm font-bold text-slate-900">최근 전략 포트 변경</h2>
+              </div>
+              <button
+                onClick={() => onNavigate("strategy")}
+                className="text-xs font-semibold text-[#2557D6] flex items-center"
+              >
+                전략 보기 <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+            <div className="divide-y divide-slate-100">
+              {history.slice(0, 3).map((h: any) => (
+                <button
+                  key={h.id}
+                  onClick={() => onNavigate("strategy")}
+                  className="w-full py-2 flex items-center justify-between text-left hover:bg-slate-50 rounded-lg px-1"
+                >
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <span className="text-[11px] font-bold text-slate-400 shrink-0">{h.date}</span>
+                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-blue-50 text-[#2557D6] shrink-0">
+                      {h.portfolio_name}
+                    </span>
+                    <span className="text-xs font-semibold text-slate-800 truncate">{h.summary}</span>
+                  </div>
+                  <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
         {/* 오늘 시장 주요 지수 */}
         <div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-100">
           <div className="flex items-center justify-between mb-3">
@@ -200,6 +270,10 @@ export default function HomeTab({
                     <div className="text-sm font-bold text-[#0D9488]">
                       연 {p.expected_dividend_yield_pct}%
                     </div>
+                  ) : p.kind === "PENSION" ? (
+                    <div className="text-xs font-bold text-indigo-600">
+                      위험 {p.risk_weight_pct}% · 안전 {p.safe_weight_pct}%
+                    </div>
                   ) : (
                     <div className={`text-sm font-bold ${trendColor(p.weighted_return_pct)}`}>
                       {formatPct(p.weighted_return_pct)}
@@ -210,6 +284,46 @@ export default function HomeTab({
             ))}
           </div>
         </div>
+
+        {/* 다가오는 주요 일정 */}
+        {upcomingCal.length > 0 && (
+          <div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-100">
+            <div className="flex items-center justify-between mb-2">
+              <div className="flex items-center gap-1.5">
+                <CalendarDays className="w-4 h-4 text-[#2557D6]" />
+                <h2 className="text-sm font-bold text-slate-900">다가오는 주요 거시 일정</h2>
+              </div>
+              <button
+                onClick={() => onNavigate("market")}
+                className="text-xs font-semibold text-[#2557D6] flex items-center"
+              >
+                일정 전체 <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+            <div className="divide-y divide-slate-100">
+              {upcomingCal.map((ev: any) => (
+                <div key={`${ev.date}-${ev.title}`} className="py-2 flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <span
+                      className={`text-[10px] font-extrabold px-1.5 py-0.5 rounded shrink-0 ${
+                        ev.importance === "high"
+                          ? "bg-[#102C6B] text-white"
+                          : "bg-slate-100 text-slate-600"
+                      }`}
+                    >
+                      {ev.category}
+                    </span>
+                    <span className="text-xs font-bold text-slate-800 truncate">{ev.title}</span>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <span className="text-xs font-extrabold text-[#2557D6]">{ev.dday}</span>
+                    <span className="text-[10px] text-slate-400 ml-1.5">{ev.date.slice(5)}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

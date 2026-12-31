@@ -669,6 +669,65 @@ export default function AssetsTab({
               매년 {formatKRW(proj.annual_saving_krw || 0)} 저축 · 연 수익률 {proj.expected_return_pct}% 가정 ({proj.years}년 복리)
             </div>
           </div>
+
+          {/* 계좌별 수익률 성과 비교 (참고용) */}
+          {accounts.length > 0 && (
+            <div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-100">
+              <div className="flex items-center justify-between mb-1">
+                <h2 className="text-sm font-bold text-slate-900">계좌별 누적 수익률 흐름</h2>
+                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-500">
+                  전체 평균 {formatPct(pa.total_return_pct || 0)} 대비
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-400 mb-3">
+                계좌를 누르면 위 포트 분석이 해당 계좌 기준으로 필터링됩니다.
+              </p>
+              <div className="divide-y divide-slate-100">
+                {accounts.map((acc: any) => {
+                  const avgRet = Number(pa.total_return_pct || 0);
+                  const accRet = Number(acc.return_pct || 0);
+                  const diff = Math.round((accRet - avgRet) * 10) / 10;
+                  const ahead = diff >= 0;
+                  return (
+                    <button
+                      key={acc.id}
+                      onClick={() => onSelectAccountId(selectedAccountId === acc.id ? null : acc.id)}
+                      className="w-full py-2.5 flex items-center justify-between text-left hover:bg-slate-50 rounded-lg px-1"
+                    >
+                      <div>
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-xs font-bold text-slate-900">{acc.name}</span>
+                          <span
+                            className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full ${
+                              ahead
+                                ? "bg-emerald-50 text-emerald-700"
+                                : "bg-slate-100 text-slate-600"
+                            }`}
+                          >
+                            {ahead ? "평균 이상" : "점검 참고"}
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-slate-500 mt-0.5">
+                          수익률 {formatPct(accRet)} · 평가 {formatKRW(acc.total_value_krw, true)}
+                        </div>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <div className="text-[10px] text-slate-400">평균 대비</div>
+                        <div
+                          className={`text-xs font-extrabold ${
+                            ahead ? "text-[#DC2626]" : "text-[#2563EB]"
+                          }`}
+                        >
+                          {diff >= 0 ? "+" : ""}
+                          {diff.toFixed(1)}%p
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </div>
