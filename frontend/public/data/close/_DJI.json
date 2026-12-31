@@ -1,10 +1,10 @@
 {
   "ticker": "^DJI",
-  "price": 50028.18,
+  "price": 49962.51,
   "prev_close": 49781.23,
-  "change_pct": 0.5,
+  "change_pct": 0.36,
   "currency": "USD",
   "live": true,
   "source": "yahoo",
-  "updated_at": "2026-12-31T02:55:21.414531+09:00"
+  "updated_at": "2026-12-31T11:07:55.896219+09:00"
 }

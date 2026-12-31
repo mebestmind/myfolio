@@ -1,10 +1,10 @@
 {
   "ticker": "^GSPC",
-  "price": 7332.62,
+  "price": 7331.44,
   "prev_close": 7318.07,
-  "change_pct": 0.2,
+  "change_pct": 0.18,
   "currency": "USD",
   "live": true,
   "source": "yahoo",
-  "updated_at": "2026-12-31T02:55:21.414531+09:00"
+  "updated_at": "2026-12-31T11:07:55.896219+09:00"
 }

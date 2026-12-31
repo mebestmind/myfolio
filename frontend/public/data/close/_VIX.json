@@ -1,10 +1,10 @@
 {
   "ticker": "^VIX",
-  "price": 16.48,
+  "price": 16.82,
   "prev_close": 14.82,
-  "change_pct": 11.2,
+  "change_pct": 13.5,
   "currency": "USD",
   "live": true,
   "source": "yahoo",
-  "updated_at": "2026-12-31T02:55:21.414531+09:00"
+  "updated_at": "2026-12-31T11:07:55.896219+09:00"
 }

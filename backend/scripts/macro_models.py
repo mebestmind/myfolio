@@ -200,6 +200,56 @@ def _percentile(vals: List[float], pct: float) -> float:
     return s[lo] * (1.0 - frac) + s[hi] * frac
 
 
+def _mean_reversion_t(resids: List[float]) -> Tuple[float, str]:
+    """잔차 시계열의 1차 차분 회귀 Δr_t = a + b*r_{t-1} 로 균형 복귀 t-통계량 산출."""
+    n = len(resids) - 1
+    if n < 20:
+        return 0.0, "보통"
+    xs = resids[:-1]
+    ys = [resids[i + 1] - resids[i] for i in range(n)]
+    mx = sum(xs) / n
+    my = sum(ys) / n
+    sxx = sum((x - mx) ** 2 for x in xs)
+    if sxx < 1e-12:
+        return 0.0, "보통"
+    b = sum((x - mx) * (y - my) for x, y in zip(xs, ys)) / sxx
+    a = my - b * mx
+    sse = sum((y - (a + b * x)) ** 2 for x, y in zip(xs, ys))
+    se_b = math.sqrt((sse / max(1, n - 2)) / sxx) if sse > 0 else 1e-6
+    t_val = b / se_b if se_b > 0 else 0.0
+    label = "뚜렷" if t_val <= -2.8 else ("보통" if t_val <= -2.0 else "약함")
+    return round(t_val, 2), label
+
+
+def _build_model_series(
+    ms: List[str],
+    idx_monthly: Dict[str, float],
+    resids: List[float],
+    sd: float,
+) -> Tuple[List[Dict[str, Any]], str]:
+    series: List[Dict[str, Any]] = []
+    for m, r in zip(ms, resids):
+        act = idx_monthly[m]
+        y_hat = math.log(act) - r
+        fair = math.exp(y_hat)
+        sigma = r / sd if sd > 0 else 0.0
+        series.append({
+            "ym": m,
+            "actual": round(act),
+            "fair": round(fair),
+            "p1": round(math.exp(y_hat + sd)),
+            "m1": round(math.exp(y_hat - sd)),
+            "p2": round(math.exp(y_hat + 2.0 * sd)),
+            "m2": round(math.exp(y_hat - 2.0 * sd)),
+            "sigma": round(sigma, 2),
+        })
+    recent = series[-4:]
+    trail = " → ".join(
+        f"{int(pt['ym'][5:7])}월 {pt['sigma']:+.2f}" for pt in recent
+    )
+    return series, trail
+
+
 def _sigma_bucket(sigma: float) -> Tuple[int, str]:
     if sigma <= -2.0:
         return 0, "크게 쌈"
@@ -251,7 +301,7 @@ def _build_index_macro_map(
         [math.log(idx_monthly[m]) for m in liq_ms],
     )
     if liq_fit:
-        beta, _, sd = liq_fit
+        beta, resids, sd = liq_fit
         m_last = liq_ms[-1]
         x_last = [1.0, _ym_to_years(m_last), math.log(walcl_ff[m_last]), nfci_ff[m_last]]
         y_hat = sum(b * x for b, x in zip(beta, x_last))
@@ -259,6 +309,10 @@ def _build_index_macro_map(
         act = idx_monthly[m_last]
         sigma = (math.log(act) - y_hat) / sd
         diff_pct = (act / fair - 1.0) * 100.0
+        t_val, t_lbl = _mean_reversion_t(resids)
+        series, trail = _build_model_series(liq_ms, idx_monthly, resids, sd)
+        walcl_sens = beta[2]
+        nfci_sens = (math.exp(beta[3]) - 1.0) * 100.0
         models_out.append({
             "key": "liquidity",
             "short": "유",
@@ -269,6 +323,9 @@ def _build_index_macro_map(
             "fair_value": round(fair),
             "diff_pct": round(diff_pct, 1),
             "as_of": _fmt_short_ym(m_last),
+            "sensitivity_line": f"연준자산 +1%→{walcl_sens:+.1f}% · 금융여건지수(NFCI) +1p→{nfci_sens:+.1f}% · 균형 복귀 t {t_val:.2f}({t_lbl})",
+            "recent_trail": trail,
+            "series": series,
         })
 
     # 2. 금리 모형: log(idx) ~ 1 + t + DGS10 + BAMLC0A0CM
@@ -278,7 +335,7 @@ def _build_index_macro_map(
         [math.log(idx_monthly[m]) for m in rate_ms],
     )
     if rate_fit:
-        beta, _, sd = rate_fit
+        beta, resids, sd = rate_fit
         m_last = rate_ms[-1]
         x_last = [1.0, _ym_to_years(m_last), dgs10_ff[m_last], ig_ff[m_last]]
         y_hat = sum(b * x for b, x in zip(beta, x_last))
@@ -286,6 +343,10 @@ def _build_index_macro_map(
         act = idx_monthly[m_last]
         sigma = (math.log(act) - y_hat) / sd
         diff_pct = (act / fair - 1.0) * 100.0
+        t_val, t_lbl = _mean_reversion_t(resids)
+        series, trail = _build_model_series(rate_ms, idx_monthly, resids, sd)
+        dgs10_sens = (math.exp(beta[2]) - 1.0) * 100.0
+        ig_sens = (math.exp(beta[3]) - 1.0) * 100.0
         models_out.append({
             "key": "rate",
             "short": "금",
@@ -296,6 +357,9 @@ def _build_index_macro_map(
             "fair_value": round(fair),
             "diff_pct": round(diff_pct, 1),
             "as_of": _fmt_short_ym(m_last),
+            "sensitivity_line": f"회사채 스프레드 +1%p→{ig_sens:+.1f}% · 미국채 10년 +1%p→{dgs10_sens:+.1f}% · 균형 복귀 t {t_val:.2f}({t_lbl})",
+            "recent_trail": trail,
+            "series": series,
         })
 
     # 3. 이익 모형: log(idx) ~ 1 + t + log(real_cp)
@@ -305,7 +369,7 @@ def _build_index_macro_map(
         [math.log(idx_monthly[m]) for m in earn_ms],
     )
     if earn_fit:
-        beta, _, sd = earn_fit
+        beta, resids, sd = earn_fit
         m_last = earn_ms[-1]
         x_last = [1.0, _ym_to_years(m_last), math.log(real_cp_ff[m_last])]
         y_hat = sum(b * x for b, x in zip(beta, x_last))
@@ -313,6 +377,9 @@ def _build_index_macro_map(
         act = idx_monthly[m_last]
         sigma = (math.log(act) - y_hat) / sd
         diff_pct = (act / fair - 1.0) * 100.0
+        t_val, t_lbl = _mean_reversion_t(resids)
+        series, trail = _build_model_series(earn_ms, idx_monthly, resids, sd)
+        cp_sens = beta[2]
         models_out.append({
             "key": "earnings",
             "short": "이",
@@ -323,6 +390,9 @@ def _build_index_macro_map(
             "fair_value": round(fair),
             "diff_pct": round(diff_pct, 1),
             "as_of": _fmt_short_ym(real_cp_latest_ym),
+            "sensitivity_line": f"실질 기업이익 +1%→{cp_sens:+.1f}% · 분기 실적 추세 반영 · 균형 복귀 t {t_val:.2f}({t_lbl})",
+            "recent_trail": trail,
+            "series": series,
         })
 
     if not models_out:

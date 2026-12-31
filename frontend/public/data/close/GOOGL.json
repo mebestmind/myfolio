@@ -1,10 +1,10 @@
 {
   "ticker": "GOOGL",
-  "price": 281.38,
+  "price": 282.05,
   "prev_close": 289.92,
-  "change_pct": -2.95,
+  "change_pct": -2.71,
   "currency": "USD",
   "live": true,
   "source": "yahoo",
-  "updated_at": "2026-12-31T02:55:21.414531+09:00"
+  "updated_at": "2026-12-31T11:07:55.896219+09:00"
 }

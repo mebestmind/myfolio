@@ -13,6 +13,7 @@ import {
 import { api } from "@/lib/api";
 import { POPULAR_SYMBOLS } from "@/lib/store";
 import { formatPct, trendColor } from "@/lib/format";
+import MacroModelCharts from "@/components/MacroModelCharts";
 
 interface MarketTabProps {
   indices: any[];
@@ -486,6 +487,13 @@ export default function MarketTab({ indices, macro }: MarketTabProps) {
                   </div>
                 )}
               </div>
+            )}
+            {/* 3모형 시계열 차트 (지수로 보기 / σ로 보기, 2년·3년·5년·전체) */}
+            {activeMap?.models && (
+              <MacroModelCharts
+                models={activeMap.models}
+                indexLabel={activeMap.label || "S&P500"}
+              />
             )}
           </>
         )}
