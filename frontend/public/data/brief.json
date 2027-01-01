@@ -1,7 +1,7 @@
 {
-  "updated_at": "업데이트 2027-01-01 12:57 KST · 미국 지표, 한국 시간 기준",
-  "reestimated_at": "01-01 12:57",
-  "generated_at_iso": "2027-01-01T12:57:13.497311+09:00",
+  "updated_at": "업데이트 2027-01-02 00:30 KST · 미국 지표, 한국 시간 기준",
+  "reestimated_at": "01-02 00:30",
+  "generated_at_iso": "2027-01-02T00:30:27.193279+09:00",
   "fomc": {
     "target_range": "4.00 - 4.25%",
     "effective_rate": "4.14%",
@@ -11,10 +11,6 @@
     "spread_10_2": "+0.23%p",
     "next_meeting": "2027-01-27",
     "rate_series": [
-      {
-        "ym": "2017-01",
-        "rate": 0.75
-      },
       {
         "ym": "2017-02",
         "rate": 0.75
@@ -490,6 +486,10 @@
       {
         "ym": "2026-12",
         "rate": 4.25
+      },
+      {
+        "ym": "2027-01",
+        "rate": 4.25
       }
     ],
     "schedule": [
@@ -545,49 +545,49 @@
         "date": "2027-01-27",
         "year": "2027",
         "status": "예정",
-        "dday": "D-26"
+        "dday": "D-25"
       },
       {
         "date": "2027-03-17",
         "year": "2027",
         "status": "예정",
-        "dday": "D-75"
+        "dday": "D-74"
       },
       {
         "date": "2027-04-28",
         "year": "2027",
         "status": "예정",
-        "dday": "D-117"
+        "dday": "D-116"
       },
       {
         "date": "2027-06-09",
         "year": "2027",
         "status": "예정",
-        "dday": "D-159"
+        "dday": "D-158"
       },
       {
         "date": "2027-07-28",
         "year": "2027",
         "status": "예정",
-        "dday": "D-208"
+        "dday": "D-207"
       },
       {
         "date": "2027-09-22",
         "year": "2027",
         "status": "예정",
-        "dday": "D-264"
+        "dday": "D-263"
       },
       {
         "date": "2027-11-03",
         "year": "2027",
         "status": "예정",
-        "dday": "D-306"
+        "dday": "D-305"
       },
       {
         "date": "2027-12-15",
         "year": "2027",
         "status": "예정",
-        "dday": "D-348"
+        "dday": "D-347"
       }
     ]
   },
@@ -17894,61 +17894,61 @@
   "market_brief": {
     "title": "뉴욕증시 하락 마감 · S&P500 -0.90%, 반도체(SOX) -1.60%",
     "body": "미국 S&P500은 7,265.6(-0.90%), 나스닥은 24,493.2(-0.96%), 다우는 49,520.8(-0.88%)를 기록했습니다. 미국채 10년물 금리는 5.06%, VIX 공포지수는 17.69이며, 국내 코스피는 5,177.8(-1.16%), 코스닥은 779.1(+2.27%) 흐름입니다.",
-    "updated_label": "01/01 12:57 기준"
+    "updated_label": "01/02 00:30 기준"
   },
   "calendar": [
     {
       "date": "2027-01-07",
-      "dday": "D-6",
+      "dday": "D-5",
       "title": "미국 비농업 고용보고서 (NFP)",
       "category": "고용",
       "importance": "medium"
     },
     {
       "date": "2027-01-13",
-      "dday": "D-12",
+      "dday": "D-11",
       "title": "미국 소비자물가지수 (CPI)",
       "category": "물가",
       "importance": "medium"
     },
     {
       "date": "2027-01-27",
-      "dday": "D-26",
+      "dday": "D-25",
       "title": "FOMC 기준금리 결정",
       "category": "FOMC",
       "importance": "high"
     },
     {
       "date": "2027-01-28",
-      "dday": "D-27",
+      "dday": "D-26",
       "title": "미국 개인소비지출 물가 (PCE)",
       "category": "물가",
       "importance": "medium"
     },
     {
       "date": "2027-02-07",
-      "dday": "D-37",
+      "dday": "D-36",
       "title": "미국 비농업 고용보고서 (NFP)",
       "category": "고용",
       "importance": "medium"
     },
     {
       "date": "2027-02-13",
-      "dday": "D-43",
+      "dday": "D-42",
       "title": "미국 소비자물가지수 (CPI)",
       "category": "물가",
       "importance": "medium"
     },
     {
       "date": "2027-02-28",
-      "dday": "D-58",
+      "dday": "D-57",
       "title": "미국 개인소비지출 물가 (PCE)",
       "category": "물가",
       "importance": "medium"
     },
     {
       "date": "2027-03-17",
-      "dday": "D-75",
+      "dday": "D-74",
       "title": "FOMC 기준금리 결정",
       "category": "FOMC",
       "importance": "high"
