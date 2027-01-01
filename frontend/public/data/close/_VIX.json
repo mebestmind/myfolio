@@ -1,12 +1,12 @@
 {
   "ticker": "^VIX",
-  "price": 18.17,
+  "price": 17.69,
   "prev_close": 16.82,
-  "change_pct": 8.03,
+  "change_pct": 5.17,
   "currency": "USD",
   "live": true,
   "source": "yahoo",
-  "updated_at": "2026-12-31T23:59:57.165562+09:00",
+  "updated_at": "2027-01-01T12:57:13.497311+09:00",
   "history": [
     {
       "d": "2025-12-31",
@@ -1026,7 +1026,7 @@
     },
     {
       "d": "2026-12-31",
-      "c": 18.17
+      "c": 17.69
     }
   ],
   "high52w": 35.89,
